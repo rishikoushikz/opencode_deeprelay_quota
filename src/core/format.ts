@@ -517,3 +517,124 @@ export function overview(snapshot: QuotaSnapshot, now: number, stale: boolean): 
         notices,
     }
 }
+
+// ---------------------------------------------------------------------------
+// Desktop inspector view.
+//
+// The same numbers as the terminal report, arranged for the app's right-hand
+// panel: two-column grids that mirror the Context tab, and per-stat levels so
+// each bar can carry its own status color.
+// ---------------------------------------------------------------------------
+
+export interface InspectorStat {
+    readonly label: string
+    readonly percent: number | null
+    readonly percentText: string
+    readonly value: string
+    readonly level: QuotaLevel
+}
+
+export interface InspectorExtra {
+    readonly label: string
+    readonly value: string
+}
+
+export interface InspectorModelRow {
+    readonly name: string
+    readonly factor: string
+    readonly share: string
+}
+
+export interface InspectorView {
+    readonly planName: string
+    readonly status: string
+    readonly active: boolean
+    readonly renews: string
+    readonly renewsIn: string
+    readonly monthly: readonly InspectorStat[]
+    readonly weekly: readonly InspectorStat[]
+    readonly weeklyReset: string | null
+    readonly extras: readonly InspectorExtra[]
+    readonly models: readonly InspectorModelRow[]
+    readonly stale: boolean
+    readonly stamp: string
+}
+
+function inspectorStat(label: string, meter: Meter): InspectorStat {
+    const percent = percentLeft(meter, 0)
+    const left = formatMeterValue(meter, meter.remaining)
+    const limit =
+        meter.unit === "microCents" ? formatMicroCentsCompact(meter.limit) : formatMeterValue(meter, meter.limit)
+    return {
+        label,
+        percent,
+        percentText: percent === null ? "unlimited" : `${percent.toFixed(0)}%`,
+        value: meter.limit === null ? `${left} left` : `${left} / ${limit}`,
+        level: meterLevel(meter),
+    }
+}
+
+/** `1.75x`, `12x`: the multiplier as a factor of the share beside it. */
+export function factorTag(milli: number): string {
+    const factor = milli / 1000
+    return `${Number.isInteger(factor) ? String(factor) : String(Number(factor.toFixed(2)))}x`
+}
+
+export function modelRows(models: readonly ModelUsage[], limit = 3): readonly InspectorModelRow[] {
+    const total = models.reduce((sum, model) => sum + model.weightedInputTokens + model.weightedOutputTokens, 0)
+    if (total <= 0) return []
+    return [...models]
+        .sort((a, b) => b.weightedInputTokens - a.weightedInputTokens)
+        .slice(0, limit)
+        .map((model) => ({
+            name: model.model.replace(/^deeprelay\//, ""),
+            factor: factorTag(model.usageFactorMilli),
+            share: `${(((model.weightedInputTokens + model.weightedOutputTokens) / total) * 100).toFixed(1)}%`,
+        }))
+}
+
+/** Structured view the desktop inspector renders. */
+export function inspector(snapshot: QuotaSnapshot, now: number, stale: boolean): InspectorView {
+    const m = snapshot.meters
+    const price =
+        snapshot.plan.priceCents === null
+            ? ""
+            : ` · ${formatCents(snapshot.plan.priceCents)}/${snapshot.plan.interval ?? "period"}`
+
+    const extras: InspectorExtra[] = []
+    if (m.backstop.percent !== null) {
+        extras.push({ label: "Backstop cap", value: inspectorStat("cap", m.backstop).value })
+    }
+    if (snapshot.searches !== null) {
+        extras.push({ label: "Search", value: `${snapshot.searches.used} / ${snapshot.searches.limit}` })
+    }
+    if (snapshot.wallet !== null) {
+        const wallet = snapshot.wallet
+        extras.push({
+            label: "Wallet",
+            value: `${formatCents(wallet.balanceCents)}${wallet.spendableCents === 0 ? " · Plan only" : ""}`,
+        })
+    }
+    const saved = formatCacheSaved(snapshot)
+    if (saved !== null) extras.push({ label: "Cache saved", value: saved })
+
+    const age = now - snapshot.fetchedAt
+
+    return {
+        planName: `${snapshot.plan.name}${price}`,
+        status: snapshot.status ?? "unknown",
+        active: snapshot.subscribed && snapshot.status === "active",
+        renews: formatTimestamp(snapshot.periodEnd),
+        renewsIn: snapshot.periodEnd === null ? "" : `· in ${formatRelative(now, snapshot.periodEnd)}`,
+        monthly: [inspectorStat("Input", m.monthlyInput), inspectorStat("Output", m.monthlyOutput)],
+        weekly: [inspectorStat("Input", m.weeklyInput), inspectorStat("Output", m.weeklyOutput)],
+        weeklyReset:
+            snapshot.weekResetsAt === null
+                ? null
+                : `Resets ${formatTimestamp(snapshot.weekResetsAt)} · in ${formatRelative(now, snapshot.weekResetsAt)}`,
+        extras,
+        models: modelRows(snapshot.byModel),
+        stale,
+        stamp: age < 5_000 ? "just now" : `${formatRelative(snapshot.fetchedAt, now)} ago`,
+    }
+}

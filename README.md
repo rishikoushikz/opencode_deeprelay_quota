@@ -110,41 +110,50 @@ The footer appears on the home screen and above the prompt. Type `/quota` for th
 
 ## Desktop app
 
-OpenCode Desktop shows **no** terminal footer, so the plugin also ships a GUI part. It adds:
+OpenCode Desktop has no terminal footer, so the plugin uses the app's own inspector instead of inventing a floating
+widget. Quota lives where the app already keeps its session readings:
 
-- **A quota pill above the composer**, beside the app's own background and todo pills. Its icon is colored from the
-  worst meter: green when comfortable, amber under `warnPercent`, red under `criticalPercent` or on any error.
-  Clicking it offers **Refresh**.
-- **`/quota`** in the composer's slash menu, plus **Show DeepRelay quota** in the command palette. Both show the
-  breakdown as a toast; `/quota refresh` forces a fetch first.
+**A trigger in the timeline header**, beside the context ring. A small ring shows the share still available, with the
+percentage next to it. Clicking it opens or focuses the Quota tab. The ring, not an icon, because the reading *is* a
+share.
+
+**A Quota tab in the right-hand inspector**, next to Context. Same typography, spacing and two-column grid as Context,
+because it inherits the host's chrome rather than restating it:
 
 ```text
-┌─────────────────────────────────────────────┐
-│  in 74% 98% · wk 73% 98%   ← pill           │
-│                                             │
-│  Ask anything…                              │
-└─────────────────────────────────────────────┘
+Plan                      Renews
+Plus · $4.99/month  active  Jan 04, 2027   · in 19d 3h
+
+Monthly
+Input                     Output
+73% left                  98% left
+1.8B / 2.5B               245.4M / 250M
+▁▁▁▁▁▁▁▁▁▁░░░░            ▁▁▁▁▁▁▁▁▁▁▁▁▁░
+
+Weekly
+Input                     Output
+67% left                  97% left
+415.9M / 625M             60.8M / 62.5M
+▁▁▁▁▁▁▁▁▁░░░░░            ▁▁▁▁▁▁▁▁▁▁▁▁▁░
+Resets Dec 18, 2026, 11:25 AM · in 1d 23h
+
+Backstop cap              Search
+$494.98 / $500            0 / 500
+
+Wallet                    Cache saved
+$0.00 · Plan only         $38.17
+
+Top models                                Refresh
+deepseek-v4.1-flash    1x              87.9%
+glm-5.4                12x              8.1%
+glm-5.3-flash          1.75x            4.1%
 ```
 
-Install it exactly as above, then confirm the desktop app can see it. The desktop app loads GUI plugins from its own
-background server, and it reads plugins from `opencode.json(c)`. A directory found only by discovery is loaded as a
-server plugin, but **list the plugin in the global `opencode.json(c)`** so the desktop app is guaranteed to read it in
-every window:
+There is no floating pill above the composer and no toast. A number you have to dismiss is worse than one you can leave
+open beside the conversation.
 
-```jsonc title="~/.config/opencode/opencode.jsonc"
-{
-  "plugins": ["./plugins/deeprelay-quota"]
-}
-```
-
-Verify it is live before blaming the UI:
-
-```sh
-opencode api GET /api/plugin | grep -A6 deeprelay-quota
-```
-
-A working install reports `"gui": true` and `"status": "active"`. If `gui` is absent or the status is not `active`, the
-plugin failed to load and **Settings > Extensions > Plugins** says why.
+`/quota` opens or focuses the tab; `/quota refresh` refreshes before opening. The tab is also in the side panel's **+**
+menu, and the command palette lists **Show DeepRelay quota**.
 
 ### Why desktop needs the server part
 
@@ -153,15 +162,29 @@ subject to CORS, so it cannot call `api.deeprelay.ai` directly. The plugin there
 
 ```text
 desktop window  ──RPC──▶  server part  ──HTTPS──▶  api.deeprelay.ai
- (pill, /quota)            (holds the key)
+ (header ring,             (holds the key,
+  Quota tab)                one shared cache)
 ```
 
-The server part registers one RPC method and owns a single shared cache, so every window and tab reads the same
-snapshot and DeepRelay sees one request per minute, not one per window. The terminal path stays in-process; a local
-terminal attached to a remote server must not need that server's credentials.
+The server part registers one RPC method and owns a single cache, so every window and tab reads the same snapshot and
+DeepRelay sees one request per minute, not one per window. The terminal path stays in-process; a local terminal
+attached to a remote server must not need that server's credentials.
 
 `gui-experimental` is the export name the desktop app requires, and its API is marked experimental by OpenCode. If a
 future release renames it, the terminal part keeps working untouched.
+
+### Matching the native panel
+
+The panel inherits `font`, `font-size`, `line-height` and `color` from the host and sets none of them, so it cannot
+drift from the Context tab when the app's chrome changes. Only three status colors are declared, each with the app's
+token first and a fallback second:
+
+```css
+--drq-ok: var(--v2-text-feedback-success, #3f9d5a);
+```
+
+A wrong token name degrades to the fallback instead of breaking the panel. Bars are 3px and encode the share left, so
+99% never renders as a full bar.
 
 ### Building the desktop bundle
 
@@ -281,7 +304,7 @@ Verified plugin APIs, not guessed ones:
 
 ```sh
 npm install
-npm run typecheck   # tsc --noEmit, strict
+npm run typecheck   # two projects: TUI (OpenTUI JSX) and GUI (DOM JSX)
 npm test            # node --test, no test dependency
 npm run check       # both
 ```

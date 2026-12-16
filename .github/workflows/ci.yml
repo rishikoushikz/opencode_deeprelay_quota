@@ -28,6 +28,7 @@ jobs:
       - run: npm ci
 
       - name: Typecheck
+        # Two projects: the TUI compiles OpenTUI JSX, the GUI compiles DOM JSX.
         run: npm run typecheck
 
       - name: Test

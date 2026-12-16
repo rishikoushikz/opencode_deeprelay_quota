@@ -1,0 +1,231 @@
+/*
+ * Styling strategy: inherit rather than restate.
+ *
+ * The panel renders as real DOM inside the app, so it inherits the Context
+ * tab's font, size, line height and color. Setting any of those here would
+ * drift from the host the moment its chrome changes. Only the three status
+ * colors are declared, each with the app token first and a fallback second.
+ */
+
+.drq {
+    --drq-ok: var(--v2-text-feedback-success, #3f9d5a);
+    --drq-warn: var(--v2-text-feedback-warning, #b7791f);
+    --drq-crit: var(--v2-text-feedback-error, #c0392b);
+
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding: 12px 4px 20px;
+    color: inherit;
+    font: inherit;
+}
+
+/* Section labels are sentence case, muted, never tracked-out caps. */
+.drq-label {
+    font-size: 0.92em;
+    opacity: 0.55;
+}
+
+.drq-section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.drq-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 20px;
+    row-gap: 16px;
+    align-items: start;
+}
+
+.drq-field {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.drq-field-label {
+    font-size: 0.92em;
+    opacity: 0.55;
+}
+
+.drq-field-value {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.drq-muted {
+    opacity: 0.55;
+}
+
+.drq-badge {
+    padding: 1px 7px;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    color: var(--drq-ok);
+    font-size: 0.82em;
+    line-height: 1.5;
+    white-space: nowrap;
+}
+
+.drq-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.drq-stat-head {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+}
+
+.drq-stat-percent {
+    font-variant-numeric: tabular-nums;
+}
+
+.drq-ok {
+    color: var(--drq-ok);
+}
+
+.drq-warn {
+    color: var(--drq-warn);
+}
+
+.drq-crit {
+    color: var(--drq-crit);
+}
+
+/* A bar is measurement, not ornament: 3px, one stroke, no gradient. */
+.drq-bar {
+    position: relative;
+    display: block;
+    height: 3px;
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.drq-bar-track {
+    position: absolute;
+    inset: 0;
+    background: currentColor;
+    opacity: 0.12;
+}
+
+.drq-bar-fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    border-radius: 999px;
+    background: currentColor;
+}
+
+.drq-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.drq-models {
+    display: flex;
+    flex-direction: column;
+}
+
+.drq-model {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 10px;
+    padding: 5px 0;
+    min-width: 0;
+}
+
+.drq-model-name {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.drq-model-factor,
+.drq-model-share {
+    font-variant-numeric: tabular-nums;
+    opacity: 0.55;
+    white-space: nowrap;
+}
+
+.drq-model-share {
+    min-width: 4.5ch;
+    text-align: right;
+}
+
+.drq-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.9em;
+}
+
+/* Header trigger: a ring and a percentage that borrow the header's own chrome. */
+.drq-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 4px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.drq-trigger:hover {
+    background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.drq-trigger:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 1px;
+}
+
+.drq-ring {
+    flex: none;
+    width: 14px;
+    height: 14px;
+}
+
+.drq-ring-track,
+.drq-ring-arc {
+    fill: none;
+    stroke-width: 2;
+}
+
+.drq-ring-track {
+    stroke: currentColor;
+    opacity: 0.18;
+}
+
+.drq-ring-arc {
+    stroke: currentColor;
+    stroke-linecap: round;
+    transition: stroke-dasharray 220ms ease;
+}
+
+.drq-trigger-percent {
+    font-variant-numeric: tabular-nums;
+    opacity: 0.75;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .drq-ring-arc {
+        transition: none;
+    }
+}

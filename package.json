@@ -36,7 +36,7 @@
   },
   "homepage": "https://github.com/OWNER/opencode_deeprelay_quota#readme",
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.gui.json",
     "test": "node --experimental-strip-types --test test/*.test.ts",
     "check": "npm run typecheck && npm test",
     "prepublishOnly": "npm run build:gui && npm run check",

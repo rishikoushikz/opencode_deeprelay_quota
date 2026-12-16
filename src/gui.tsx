@@ -1,167 +1,111 @@
-import { Command, ComposerPill, Plugin, type ComposerPillView } from "@opencode/plugin/gui"
-import { createMemo, createSignal } from "solid-js"
-import { footerText, overview, staleMarker } from "./core/format.ts"
+import { Command, MenuItem, Panel, Plugin, Slot, Style, type PanelTab } from "@opencode/plugin/gui"
 import { resolveConfig } from "./core/config.ts"
-import type { QuotaFailure, QuotaSnapshot } from "./core/types.ts"
+import { HeaderTrigger } from "./gui/header.tsx"
+import { QuotaPanel } from "./gui/panel.tsx"
+import { refreshQuota, startQuota } from "./gui/state.ts"
+import css from "./gui/quota.css?inline"
 import { DeepRelayQuota } from "./rpc.ts"
+
+const TAB = "quota"
 
 /**
  * Desktop part.
  *
- * Renders quota as a composer pill: the desktop equivalent of the TUI footer,
- * and the officially supported place for a small status readout. The pill's
- * icon is toned success/warning/danger from the worst meter, so the same
- * green/yellow/red signal works here. Clicking it opens a popover with the
- * full breakdown that `/quota` shows in the terminal.
+ * Quota lives where the app keeps its own session readings: a trigger in the
+ * timeline header beside the context ring, and a tab in the right-hand
+ * inspector next to Context. No floating pill above the composer, and no toast:
+ * a number you have to dismiss is worse than one you can leave open.
  *
- * All fetching happens in the server part over RPC: a window cannot read
- * `DEEPRELAY_API_KEY` from the environment, and the page's CORS policy blocks
- * a direct call to api.deeprelay.ai.
+ * All fetching happens in the server part over RPC. A window cannot read
+ * `DEEPRELAY_API_KEY`, and the page's CORS policy blocks api.deeprelay.ai.
  */
-
-interface State {
-    readonly snapshot: QuotaSnapshot | null
-    readonly failure: QuotaFailure | null
-    readonly stale: boolean
-}
-
-const TONE = { ok: "success", warn: "warning", critical: "danger" } as const
-
 export default Plugin.define({
     i18n: {
         en: {
-            "pill.label": "DeepRelay quota",
+            "panel.title": "Quota",
             "command.open": "Show DeepRelay quota",
-            "command.refresh": "Refresh DeepRelay quota",
-            "panel.title": "DeepRelay quota",
+            "menu.open": "DeepRelay quota",
         },
     },
     setup(ctx) {
         const config = resolveConfig({ options: ctx.options })
         const rpc = ctx.client.rpc(DeepRelayQuota)
 
-        const [state, setState] = createSignal<State>({ snapshot: null, failure: null, stale: false })
+        ctx.add(Style, css)
+        // Module scope is one window, so the header and the panel share a poller
+        // and a snapshot: one request a minute, not one per contribution.
+        const stop = startQuota(rpc as never, config.refreshIntervalMs)
 
-        const load = async (force: boolean) => {
-            try {
-                const result = (await rpc.read({ force })) as {
-                    snapshot?: QuotaSnapshot
-                    failure?: QuotaFailure
-                    stale: boolean
-                }
-                setState({
-                    snapshot: result.snapshot ?? null,
-                    failure: result.failure ?? null,
-                    stale: result.stale,
-                })
-            } catch (error) {
-                setState((previous) => ({
-                    snapshot: previous.snapshot,
-                    failure: {
-                        kind: "network",
-                        message: error instanceof Error ? error.message : "Could not read DeepRelay quota.",
-                    },
-                    stale: previous.snapshot !== null,
-                }))
-            }
+        const key = () => `${ctx.id}:${TAB}`
+
+        const open = () => {
+            const session = ctx.sessions.current()
+            // Home and draft screens have no session to hang a tab on.
+            if (!session) return
+            ctx.layout.open(key(), session, { tab: "select" })
         }
 
-        void load(false)
-        const timer = setInterval(() => void load(false), config.refreshIntervalMs)
-
-        // Recomputed from the store, so the pill follows every refresh.
-        const summary = createMemo(() => {
-            const current = state()
-            const snapshot = current.snapshot
-
-            if (snapshot === null) {
-                const kind = current.failure?.kind
-                const label =
-                    kind === "missing_key"
-                        ? "DT no key"
-                        : kind === "unauthorized"
-                          ? "DT auth failed"
-                          : kind === "forbidden"
-                            ? "DT no billing:read"
-                            : kind === "timeout" || kind === "network"
-                              ? "DT offline"
-                              : "DT quota ?"
-                return { label, tone: "danger" as const, snapshot: null, stale: false }
-            }
-
-            const level = snapshot.overall
-            const tone = level === "ok" ? TONE.ok : level === "warn" ? TONE.warn : level === "critical" ? TONE.critical : undefined
-
-            return {
-                label: footerText(snapshot, {
-                    style: config.footerStyle,
-                    showWallet: config.showWalletInFooter,
-                }),
-                tone,
-                snapshot,
-                stale: current.stale,
-            }
+        ctx.add(Slot, {
+            at: "session.header",
+            order: 10,
+            render: (input) => (
+                <HeaderTrigger
+                    compact={input.compact}
+                    opened={ctx.layout.state(key(), input.session) !== "closed"}
+                    open={open}
+                />
+            ),
         })
 
-        ctx.add(ComposerPill, {
-            id: "quota",
-            order: 50,
-            show: (): ComposerPillView | undefined => {
-                const view = summary()
-                // Hide entirely while the first read is in flight: an empty pill
-                // is worse than none.
-                if (view.snapshot === null && view.label === "DT quota ?" && state().failure === null) return undefined
+        // A stable tab object: the docs warn that a new one remounts the trigger.
+        const tab: PanelTab = {
+            id: TAB,
+            get title() {
+                return ctx.t("panel.title")
+            },
+            closable: "hover",
+        }
 
+        ctx.add(Panel, {
+            id: TAB,
+            region: "side",
+            width: "narrow",
+            list: (input) => (input.open.includes(TAB) ? [tab] : []),
+            render: () => <QuotaPanel />,
+        })
+
+        // The side region's + menu, so the tab is found the way Context is.
+        ctx.add(
+            MenuItem,
+            (): MenuItem => {
+                const session = ctx.sessions.current()
                 return {
-                    label: view.label,
-                    tone: view.tone,
-                    title: ctx.t("pill.label"),
-                    rows: [
-                        { id: "refresh", label: ctx.t("command.refresh"), run: () => void load(true) },
-                    ],
+                    menu: "session.panel",
+                    id: TAB,
+                    title: ctx.t("menu.open"),
+                    icon: "status",
+                    order: 40,
+                    opened: !!session && ctx.layout.state(key(), session) !== "closed",
+                    run: open,
                 }
             },
-        })
+        )
 
         ctx.add(
             Command,
             (): Command => ({
-            id: "show",
-            title: ctx.t("command.open"),
-            group: "DeepRelay",
-            featured: true,
-            slash: { name: "quota", arguments: true },
-            run: (input) => {
-                const force = (input ?? "").trim().toLowerCase() === "refresh"
-                void load(force).then(() => {
-                    const view = summary()
-                    if (view.snapshot === null) {
-                        ctx.toast.show({
-                            title: ctx.t("panel.title"),
-                            description: state().failure?.message ?? "No quota data yet.",
-                            variant: "error",
-                        })
-                        return
-                    }
-                    const detail = overview(view.snapshot, Date.now(), state().stale)
-                    ctx.toast.show({
-                        title: detail.plan,
-                        description: [
-                            `monthly ${detail.monthly[0]?.percent} in / ${detail.monthly[1]?.percent} out`,
-                            `weekly ${detail.weekly[0]?.percent} in / ${detail.weekly[1]?.percent} out`,
-                            detail.cap === null ? "" : `cap ${detail.cap.percent}`,
-                            `renews in ${detail.renews.replace(/^Renews /, "")}`,
-                            state().stale ? staleMarker().replace(" · ", "") : "",
-                        ]
-                            .filter((line) => line !== "")
-                            .join(" · "),
-                        variant: "default",
-                    })
-                })
-            },
+                id: "show",
+                title: ctx.t("command.open"),
+                group: "DeepRelay",
+                featured: true,
+                slash: { name: "quota", arguments: true },
+                run: (input) => {
+                    if ((input ?? "").trim().toLowerCase() === "refresh") void refreshQuota(true)
+                    open()
+                },
             }),
         )
 
-        return () => clearInterval(timer)
+        return () => stop()
     },
 })

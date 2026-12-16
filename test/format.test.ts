@@ -7,11 +7,13 @@ import {
     alignLeft,
     alignRight,
     barSegments,
+    factorTag,
     failureText,
     footerFailureSegments,
     footerSegments,
     footerText,
     formatCents,
+    inspector,
     meterRow,
     overview,
     formatFactor,
@@ -289,4 +291,96 @@ test("overview handles an unlimited meter", () => {
     const view = overview(result.value, NOW, false)
     assert.equal(view.weekly[1]?.percent, "unlimited")
     assert.equal(view.weekly[1]?.filled, "")
+})
+
+test("inspector mirrors the Context tab's grid", () => {
+    const view = inspector(snapshot(), NOW, false)
+
+    assert.equal(view.planName, "Plus · $4.99/month")
+    assert.equal(view.status, "active")
+    assert.equal(view.active, true)
+    assert.match(view.renews, /2027/)
+    assert.equal(view.renewsIn, "· in 19d 4h")
+
+    assert.equal(view.monthly.length, 2)
+    assert.equal(view.monthly[0]?.label, "Input")
+    assert.equal(view.monthly[1]?.label, "Output")
+    assert.equal(view.weekly[0]?.label, "Input")
+    assert.equal(view.weekly[1]?.label, "Output")
+})
+
+test("inspector stats carry percent, value and level for the bar", () => {
+    const view = inspector(snapshot(), NOW, false)
+    const input = view.monthly[0]!
+
+    assert.equal(input.percentText, "76%")
+    assert.equal(input.value, "1.9B / 2.5B")
+    assert.equal(input.percent, 76)
+    assert.equal(input.level, "ok")
+
+    const output = view.monthly[1]!
+    assert.equal(output.percentText, "98%")
+    assert.equal(output.value, "245.7M / 250M")
+})
+
+test("inspector shows the cap in money and drops whole-dollar cents", () => {
+    const view = inspector(snapshot(), NOW, false)
+    const cap = view.extras.find((extra) => extra.label === "Backstop cap")
+    assert.equal(cap?.value, "$495.35 / $500")
+})
+
+test("inspector extras are the four secondary readings", () => {
+    const view = inspector(snapshot(), NOW, false)
+    const labels = view.extras.map((extra) => extra.label)
+    assert.deepEqual(labels, ["Backstop cap", "Search", "Wallet", "Cache saved"])
+
+    const value = (label: string) => view.extras.find((extra) => extra.label === label)?.value
+    assert.equal(value("Search"), "0 / 500")
+    assert.equal(value("Wallet"), "$0.00 · Plan only")
+    assert.equal(value("Cache saved"), "$35.33")
+})
+
+test("inspector model rows put name, factor and share in that order", () => {
+    const view = inspector(snapshot(), NOW, false)
+
+    assert.equal(view.models.length, 3)
+    assert.equal(view.models[0]?.name, "deepseek-v4.1-flash")
+    assert.equal(view.models[0]?.factor, "1x")
+    assert.match(view.models[0]?.share ?? "", /^\d+\.\d%$/)
+    assert.equal(view.models[1]?.name, "glm-5.4")
+    assert.equal(view.models[1]?.factor, "12x")
+    assert.equal(view.models[2]?.factor, "1.75x")
+})
+
+test("factor tags stay compact", () => {
+    assert.equal(factorTag(1000), "1x")
+    assert.equal(factorTag(12000), "12x")
+    assert.equal(factorTag(1750), "1.75x")
+    assert.equal(factorTag(30000), "30x")
+})
+
+test("inspector states no-plan and stale honestly", () => {
+    const unsubscribed = snapshot("base-not-subscribed.json")
+    const none = inspector(unsubscribed, NOW, false)
+    assert.equal(none.active, false, "no active badge without a subscription")
+
+    const stale = inspector(snapshot(), NOW + 30_000, true)
+    assert.equal(stale.stale, true)
+    assert.equal(stale.stamp, "30s ago")
+})
+
+test("inspector reports an unlimited meter without a bar", () => {
+    const raw = JSON.parse(
+        readFileSync(fileURLToPath(new URL("./fixtures/plus-active.json", import.meta.url)), "utf8"),
+    ) as Record<string, unknown>
+    ;(raw.quota as Record<string, unknown>).weekly_output_tokens = 0
+    const result = parseSubscription(raw, { now: NOW })
+    assert.equal(result.ok, true)
+    if (!result.ok) return
+
+    const view = inspector(result.value, NOW, false)
+    const weeklyOut = view.weekly[1]!
+    assert.equal(weeklyOut.percentText, "unlimited")
+    assert.equal(weeklyOut.percent, null)
+    assert.equal(weeklyOut.level, "unknown")
 })

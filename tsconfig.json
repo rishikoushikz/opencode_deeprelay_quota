@@ -1,33 +1,9 @@
 {
+    "extends": "./tsconfig.base.json",
     "compilerOptions": {
-        "target": "ES2023",
-        "lib": [
-            "ES2023",
-            "DOM"
-        ],
-        "module": "nodenext",
-        "moduleResolution": "nodenext",
-        "types": [
-            "node",
-            "vite/client"
-        ],
-        "strict": true,
-        "noUncheckedIndexedAccess": true,
-        "noImplicitOverride": true,
-        "noFallthroughCasesInSwitch": true,
-        "noUnusedLocals": true,
-        "noUnusedParameters": true,
-        "verbatimModuleSyntax": true,
-        "erasableSyntaxOnly": true,
-        "allowImportingTsExtensions": true,
-        "isolatedModules": true,
-        "skipLibCheck": true,
-        "noEmit": true,
+        "types": ["node", "vite/client"],
         "jsx": "preserve",
         "jsxImportSource": "@opentui/solid"
     },
-    "include": [
-        "src",
-        "test"
-    ]
+    "include": ["src/index.ts", "src/tui.tsx", "src/core", "test"]
 }
