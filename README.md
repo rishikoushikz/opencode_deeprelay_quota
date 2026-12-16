@@ -53,60 +53,150 @@ footer reflects the 52M.
 
 ## Install
 
-Requires **OpenCode 2.1+** and **Node 22.18+** (both already needed by OpenCode itself). No Bun, no build step, no
-Python, and no runtime dependency beyond the official `@opencode/plugin` SDK.
+Works with **OpenCode 2.1 or newer** on the terminal and the desktop app. Nothing to build, no Bun, no Python, and no
+runtime dependency beyond the SDK that OpenCode already provides.
+
+The repository ships the prebuilt desktop bundle (`dist/gui-experimental.cjs`) and the TypeScript sources, so a clone
+is installable as-is. You do **not** need `npm install` unless you want to develop the plugin.
+
+Install from the repository, not npm: the package is not published yet, so `opencode plugin add
+opencode-deeprelay-quota` would fail. Use the clone steps below.
 
 ### 1. Set the API key
 
-The plugin reads **only** `DEEPRELAY_API_KEY`. It is never read from `opencode.json`, a plugin option, or any other
-variable, so it cannot be committed by accident.
+The plugin reads **only** `DEEPRELAY_API_KEY` — not a config field, not an option, not another variable. That is
+deliberate: a key that cannot live in `opencode.json` cannot be committed by accident.
 
 ```sh
 export DEEPRELAY_API_KEY=deeprelay_live_...
 ```
 
-Put that line in the environment **OpenCode starts from** — your shell profile for a terminal launch, or
-`~/.config/environment.d/deeprelay.conf` (`DEEPRELAY_API_KEY=...`) and a fresh login session for a desktop launch. A
-key exported in a terminal will not reach OpenCode Desktop.
+This must be in the environment **OpenCode itself starts from**:
 
-### 2. Add the plugin
+| How you launch OpenCode | Where to put it |
+|---|---|
+| Terminal | `~/.bashrc`, `~/.zshrc`, or your shell profile |
+| Desktop (Linux) | `~/.config/environment.d/deeprelay.conf` containing `DEEPRELAY_API_KEY=...`, then log out and back in |
+| Desktop (macOS) | `launchctl setenv DEEPRELAY_API_KEY deeprelay_live_...` |
 
-From a published package:
-
-```sh
-opencode plugin add opencode-deeprelay-quota
-```
-
-From a clone, copy the directory into a discovered plugin folder — OpenCode loads it automatically, and resolves
-`@opencode/plugin` itself, so there is nothing to install:
+A key exported in a terminal will **not** reach OpenCode Desktop — the app is launched by the desktop session, not by
+your shell. After setting it, verify it is visible:
 
 ```sh
-git clone https://github.com/OWNER/opencode_deeprelay_quota
-cp -r opencode_deeprelay_quota ~/.config/opencode/plugins/opencode-deeprelay-quota
+# terminal launch
+echo $DEEPRELAY_API_KEY
+
+# desktop launch (Linux): the app inherits the systemd user environment
+systemctl --user show-environment | grep DEEPRELAY_API_KEY
 ```
 
-That copy needs only `package.json` and `src/`. Keep `node_modules` out of a plugin directory: it is not used.
+### 2. Install the plugin
 
-Or point at the clone from `~/.config/opencode/opencode.jsonc`:
+Clone it, then copy the files OpenCode needs into its global plugin folder:
+
+```sh
+git clone https://github.com/rishikoushikz/opencode_deeprelay_quota
+mkdir -p ~/.config/opencode/plugins/deeprelay-quota
+cp -r opencode_deeprelay_quota/src opencode_deeprelay_quota/dist \
+      opencode_deeprelay_quota/package.json opencode_deeprelay_quota/LICENSE \
+      ~/.config/opencode/plugins/deeprelay-quota/
+```
+
+Those 17 files are the whole plugin. Tests, CI config and git history are left behind because OpenCode does not read
+them.
+
+Nothing else to install: OpenCode resolves `@opencode/plugin` at runtime. Do not copy `node_modules` in — it is not
+used and only slows plugin discovery.
+
+<details>
+<summary>Copying the whole repository instead</summary>
+
+`cp -r opencode_deeprelay_quota ~/.config/opencode/plugins/deeprelay-quota` also works: the extra files are ignored.
+It just leaves test fixtures, a `.github` workflow and a `.git` directory in your plugin folder.
+
+</details>
+
+Then list it in `~/.config/opencode/opencode.jsonc` so the **desktop app** picks it up in every window:
 
 ```jsonc
 {
   "$schema": "https://opencode.ai/config.json",
-  "plugins": [
-    {
-      "package": "/absolute/path/to/opencode_deeprelay_quota",
-      "options": { "footerStyle": "full" }
-    }
-  ]
+  "plugins": ["./plugins/deeprelay-quota"]
 }
 ```
 
-One entry is enough: the package ships a server part and a TUI part, and OpenCode loads the TUI part of a plugin its
-server loads. Do not also add it to `cli.json`.
+The terminal would find the folder by discovery alone, but the desktop app reads plugins from `opencode.json(c)`.
+Listing it in both places is harmless — one entry loads the whole package: server part, terminal part and desktop part.
+
+To keep the clone where it is instead of copying, point the config at the absolute path:
+
+```jsonc
+{
+  "plugins": [{ "package": "/absolute/path/to/opencode_deeprelay_quota" }]
+}
+```
 
 ### 3. Restart OpenCode
 
-The footer appears on the home screen and above the prompt. Type `/quota` for the breakdown.
+Quit and reopen — both the terminal and the desktop app cache plugin code at startup.
+
+| Where | What you should see |
+|---|---|
+| Terminal | A footer line above the prompt: `DT in 72% 98% · wk 64% 97%` |
+| Desktop | A ring and percentage in the header beside the context ring, and a **Quota** tab next to **Context** |
+
+### 4. Confirm it loaded
+
+```sh
+opencode api GET /api/plugin | grep -A9 deeprelay-quota
+```
+
+A working install prints `"server": true, "tui": true, "rpc": true, "gui": true` and `"status": "active"`. If the
+status is anything else, **Settings > Extensions > Plugins** names the reason.
+
+### Uninstall
+
+```sh
+rm -rf ~/.config/opencode/plugins/deeprelay-quota
+```
+
+Then remove its line from `opencode.jsonc` and restart.
+
+### Updating
+
+The install in step 2 is a **copy**, so it has no `.git` and `git pull` does not work inside it. Re-copy from a fresh
+clone:
+
+```sh
+cd ~ && rm -rf opencode_deeprelay_quota
+git clone https://github.com/rishikoushikz/opencode_deeprelay_quota
+cp -r opencode_deeprelay_quota ~/.config/opencode/plugins/deeprelay-quota
+```
+
+Then restart OpenCode. A release ships an updated `dist/gui-experimental.cjs`, so there is nothing to build.
+
+If you would rather update with `git pull`, install as a git checkout instead of a copy — clone straight into the
+plugin directory and point your config at it:
+
+```sh
+git clone https://github.com/rishikoushikz/opencode_deeprelay_quota ~/.config/opencode/plugins/deeprelay-quota
+# later
+git -C ~/.config/opencode/plugins/deeprelay-quota pull
+```
+
+Only rebuild (`npm ci && npm run build:gui`) if you edited anything under `src/gui/` yourself.
+
+### Troubleshooting
+
+| Symptom | Cause and fix |
+|---|---|
+| Footer shows `DT key missing` | `DEEPRELAY_API_KEY` is not in OpenCode's environment. See step 1 — the desktop app needs the systemd/launchd route, not a shell export. |
+| Footer shows `DT auth failed` | Key is invalid or revoked. Mint a new one, or run `deeprelay login`. |
+| Desktop shows no ring and no Quota tab | Plugin not listed in `opencode.jsonc`, or the app was not restarted. Check step 4. |
+| Desktop shows no tab but terminal works | The desktop app loads GUI code from `dist/gui-experimental.cjs`. Confirm that file exists in your install: without it the server and terminal parts still load, and only the desktop part is skipped. `git status` in the plugin directory should not show `dist/` as deleted. |
+| Tab opens but stays empty | The server part could not reach DeepRelay. `/quota refresh` retries; the panel keeps the last good snapshot and marks it cached. |
+| `403` in `/quota` | The key lacks the `billing:read` scope. Use a `standard` or `full_access` key. |
+| Everything looks 2px tight / styling stale | Desktop cached an old bundle. Quit the app fully — closing the window is not enough on macOS. |
 
 ## Desktop app
 
@@ -121,32 +211,36 @@ share.
 because it inherits the host's chrome and reads the app's own color tokens rather than defining a palette:
 
 ```text
-Plan                      Renews
-Plus · $4.99/month  active  Jan 04, 2027   · in 19d 3h
-
+Plan  ● active              Renews
+Plus · $4.99/month          Jan 04, 2027, 03:45 PM
+                            in 19d 3h
+────────────────────────────────────────────────────
 Monthly
-Input                     Output
-73% left                  98% left
-1.8B / 2.5B               245.4M / 250M
-▁▁▁▁▁▁▁▁▁▁░░░░            ▁▁▁▁▁▁▁▁▁▁▁▁▁░
+Input                       Output
+72% 1.8B / 2.5B             98% 245.3M / 250M
+████████████░░░░░░░░        ██████████████████░
 
 Weekly
-Input                     Output
-67% left                  97% left
-415.9M / 625M             60.8M / 62.5M
-▁▁▁▁▁▁▁▁▁░░░░░            ▁▁▁▁▁▁▁▁▁▁▁▁▁░
-Resets Dec 18, 2026, 11:25 AM · in 1d 23h
+Input                       Output
+64% 403.1M / 625M           97% 61.1M / 62.5M
+███████████░░░░░░░░░        █████████████████░░
+Resets Dec 18, 2026, 11:25 AM · in 1d 22h
 
-Backstop cap              Search
-$494.98 / $500            0 / 500
+────────────────────────────────────────────────────
+Backstop cap                Search
+98% · $494.80 / $500        0 / 500
 
-Wallet                    Cache saved
-$0.00 · Plan only         $38.17
+Wallet                      Cache saved
+$0.00 · Plan only           $40.80
 
-Top models                                Refresh
-deepseek-v4.1-flash    1x              87.9%
-glm-5.4                12x              8.1%
-glm-5.3-flash          1.75x            4.1%
+────────────────────────────────────────────────────
+Top models                            ↻ Refresh
+deepseek-v4.1-flash   1×    88.7%
+glm-5.4               12×    7.6%
+glm-5.3-flash         1.75×  3.8%
+
+────────────────────────────────────────────────────
+Updated 8s ago
 ```
 
 There is no floating pill above the composer and no toast. A number you have to dismiss is worse than one you can leave
@@ -202,14 +296,17 @@ spacing sections out.
 
 ### Building the desktop bundle
 
-The desktop app loads one prebuilt CommonJS file, so a source checkout needs `npm run build:gui` once:
+The desktop app loads a prebuilt CommonJS file, `dist/gui-experimental.cjs`. That file is committed, so neither
+installing nor updating requires a build. Only rebuild after editing anything under `src/gui/`:
 
 ```sh
-npm install
+npm ci
 npm run build:gui     # writes dist/gui-experimental.cjs
 ```
 
-A published package ships that file already; `prepublishOnly` builds it.
+The build fails on an import the app does not provide, which is a useful guard: only `solid-js`, `effect`,
+`@opencode/client`, `@opencode/plugin/{gui,rpc}`, `@opencode/schema/rpc` and Node/Electron built-ins are available to
+the window.
 
 ## Commands
 
@@ -313,6 +410,22 @@ Verified plugin APIs, not guessed ones:
 - `context.storage.memory(key, { initial })` — reactive store, read inside `createMemo` so the footer updates
 - `context.ui.dialog.alert` / `context.ui.toast` — detail view and errors
 - `context.theme.text.feedback.{success,warning,error}.base` — theme-aware colors
+
+## Publishing (maintainers)
+
+Other users install from the repository today because the package is not on npm. To make `opencode plugin add
+opencode-deeprelay-quota` work:
+
+```sh
+npm run check        # typecheck both projects and run the tests
+npm run build:gui    # refresh dist/gui-experimental.cjs, which npm carries
+npm publish --access public
+```
+
+`package.json` already lists `dist` in `files`, so the prebuilt desktop bundle ships with the package and users never
+need a build step. `prepublishOnly` re-runs the build and the checks.
+
+Bump `version` first: published versions cannot be reused.
 
 ## Development
 

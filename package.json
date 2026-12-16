@@ -29,12 +29,12 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/OWNER/opencode_deeprelay_quota.git"
+    "url": "git+https://github.com/rishikoushikz/opencode_deeprelay_quota.git"
   },
   "bugs": {
-    "url": "https://github.com/OWNER/opencode_deeprelay_quota/issues"
+    "url": "https://github.com/rishikoushikz/opencode_deeprelay_quota/issues"
   },
-  "homepage": "https://github.com/OWNER/opencode_deeprelay_quota#readme",
+  "homepage": "https://github.com/rishikoushikz/opencode_deeprelay_quota#readme",
   "scripts": {
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.gui.json",
     "test": "node --experimental-strip-types --test test/*.test.ts",
