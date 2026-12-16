@@ -57,8 +57,8 @@ DT in 75% out 98% wk 77% 98% cap 99%
 ```
 
 The dialog is a panel, not a floating block: the theme's raised surface, a hairline border, padding on every
-side, and thin `━`/`─` bars. The left column holds the label and bar; a flexible spacer pushes the amount and
-percentage to the right edge, so the dialog never has dead space in the middle.
+side, and thin `━`/`─` bars. The dialog width comes from the terminal (capped at 100 columns) and the bars fill
+whatever the label, amount and percentage columns leave, so the row is used end to end at 80 columns or 200.
 
 Bar and percentage follow the theme's own state colors: green while comfortable, amber below the
 `warnPercent` threshold (50 by default), red below `criticalPercent` (20). The used part of the bar is drawn in

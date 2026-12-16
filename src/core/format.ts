@@ -747,9 +747,19 @@ export function tuiColumns(layout: Omit<TuiLayout, "stamp" | "hints">): TuiColum
 /** `Quota & Usage`, the dialog heading. */
 export const TUI_TITLE = "Quota & Usage"
 
-export function tuiLayout(snapshot: QuotaSnapshot, now: number, stale: boolean): TuiLayout {
+export interface TuiLayoutOptions {
+    /** Cells for the bar. The dialog sizes this from the terminal width. */
+    readonly barWidth?: number
+}
+
+export function tuiLayout(
+    snapshot: QuotaSnapshot,
+    now: number,
+    stale: boolean,
+    options: TuiLayoutOptions = {},
+): TuiLayout {
     const m = snapshot.meters
-    const barWidth = 12
+    const barWidth = Math.max(8, Math.min(60, options.barWidth ?? 12))
 
     const price =
         snapshot.plan.priceCents === null
@@ -815,4 +825,17 @@ export function tuiRowText(row: TuiMeterRow, columns: TuiColumns): string {
         alignRight(row.value, columns.value),
         alignRight(row.percent, columns.percent),
     ].join("  ")
+}
+
+/**
+ * Width the meter row spends on everything except the bar: the label and
+ * value columns, the percentage, and the four gaps between them.
+ */
+export function layoutFixedWidth(layout: Omit<TuiLayout, "stamp" | "hints">): number {
+    const rows = [...layout.monthly, ...layout.weekly, ...(layout.cap === null ? [] : [layout.cap])]
+    const label = Math.max(3, ...rows.map((row) => row.label.length))
+    const value = Math.max(0, ...rows.map((row) => row.value.length))
+    const percent = Math.max(0, ...rows.map((row) => row.percent.length))
+    // Four columns, so the row spends three gaps between them.
+    return label + value + percent + 3
 }

@@ -7,6 +7,7 @@ import {
     failureText,
     footerFailureSegments,
     footerSegments,
+    layoutFixedWidth,
     tuiColumns,
     tuiLayout,
     staleMarker,
@@ -219,7 +220,23 @@ export default Plugin.define({
                 )
             }
 
-            const view = tuiLayout(snapshot, Date.now(), state.stale)
+            // The bar fills the row, so its width comes from the terminal: the
+            // dialog's content area, less the columns that hold fixed-width text
+            // and the gaps between columns.
+            // Two borders plus paddingX 2 on each side.
+            const CHROME = 6
+            const dialogWidth = createMemo(() =>
+                Math.max(56, Math.min(100, (context.renderer.width || 100) - 6)),
+            )
+            const contentWidth = createMemo(() => dialogWidth() - CHROME)
+
+            const barWidth = createMemo(() => {
+                // A target content width: the terminal, capped so the dialog
+                // stays readable, less the columns that hold text.
+                const layout = tuiLayout(snapshot, Date.now(), state.stale)
+                return Math.max(8, contentWidth() - layoutFixedWidth(layout))
+            })
+            const view = tuiLayout(snapshot, Date.now(), state.stale, { barWidth: barWidth() })
             const columns = createMemo(() => tuiColumns(view))
 
             // The spacer is what puts the figures on the right edge instead of
@@ -255,6 +272,7 @@ export default Plugin.define({
                     paddingX={2}
                     paddingY={1}
                     gap={1}
+                    width={dialogWidth()}
                 >
                     {/* Plan summary */}
                     <box flexDirection="column">
