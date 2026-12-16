@@ -1,0 +1,8 @@
+{
+  "type": "https://api.deeprelay.ai/errors/unauthorized",
+  "title": "Unauthorized",
+  "status": 401,
+  "detail": "missing or invalid API key",
+  "code": "unauthorized",
+  "request_id": "req_01HQ8Z3K4M5N6P7Q8R9S0T"
+}

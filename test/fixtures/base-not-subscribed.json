@@ -1,0 +1,26 @@
+{
+  "subscribed": false,
+  "status": "none",
+  "cancel_at_period_end": false,
+  "plan": {
+    "key": "flat",
+    "name": "Base",
+    "price": { "amount_cents": 99, "currency": "usd", "interval": "month", "interval_count": 1 }
+  },
+  "quota": {
+    "input_tokens_monthly": 500000000,
+    "output_tokens_monthly": 50000000,
+    "weekly_input_tokens": 125000000,
+    "weekly_output_tokens": 12500000,
+    "max_usage_micro_cents": 10000000000,
+    "payg_discount_bp": 0,
+    "searches_monthly": 100
+  },
+  "balance_payment": {
+    "balance_cents": 2500,
+    "spendable_cents": 2500,
+    "free_credit_cents": 0,
+    "pending_deposit_cents": 0
+  },
+  "under_review": false
+}

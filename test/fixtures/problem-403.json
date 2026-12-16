@@ -1,0 +1,8 @@
+{
+  "type": "https://api.deeprelay.ai/errors/forbidden",
+  "title": "Forbidden",
+  "status": 403,
+  "detail": "this API key does not carry the billing:read scope",
+  "code": "insufficient_scope",
+  "request_id": "req_01HQ8Z3K4M5N6P7Q8R9S1U"
+}

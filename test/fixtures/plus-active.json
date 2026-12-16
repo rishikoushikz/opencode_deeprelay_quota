@@ -1,0 +1,138 @@
+{
+  "subscribed": true,
+  "status": "active",
+  "cancel_at_period_end": false,
+  "current_period_start": "2026-12-04T10:15:33Z",
+  "current_period_end": "2027-01-04T10:15:33Z",
+  "plan": {
+    "key": "plus",
+    "name": "Plus",
+    "price": { "amount_cents": 499, "currency": "usd", "interval": "month", "interval_count": 1 }
+  },
+  "quota": {
+    "input_tokens_monthly": 2500000000,
+    "output_tokens_monthly": 250000000,
+    "weekly_input_tokens": 625000000,
+    "weekly_output_tokens": 62500000,
+    "max_usage_micro_cents": 50000000000,
+    "payg_discount_bp": 0,
+    "searches_monthly": 500
+  },
+  "usage": {
+    "period_start": "2026-12-04T10:15:33Z",
+    "period_end": "2027-01-04T10:15:33Z",
+    "weighted_input_tokens": 596035399,
+    "weighted_output_tokens": 4269722,
+    "weekly_weighted_input_tokens": 126407720,
+    "weekly_weighted_output_tokens": 981597,
+    "week_start": "2026-12-11T05:55:46Z",
+    "week_resets_at": "2026-12-18T05:55:46Z",
+    "cost_micro_cents": 464797833,
+    "recent_payg_calls_24h": 0,
+    "searches": 0,
+    "by_model": [
+      {
+        "model": "deeprelay/deepseek-v4.1-flash",
+        "input_tokens": 517705885,
+        "cached_input_tokens": 502469888,
+        "output_tokens": 3615544,
+        "usage_factor_milli": 1000,
+        "weighted_input_tokens": 517705885,
+        "weighted_output_tokens": 3615544
+      },
+      {
+        "model": "deeprelay/glm-5.4",
+        "input_tokens": 4333135,
+        "cached_input_tokens": 4072256,
+        "output_tokens": 47949,
+        "usage_factor_milli": 12000,
+        "weighted_input_tokens": 51997620,
+        "weighted_output_tokens": 575388
+      },
+      {
+        "model": "deeprelay/glm-5.3-flash",
+        "input_tokens": 15041822,
+        "cached_input_tokens": 14556160,
+        "output_tokens": 43055,
+        "usage_factor_milli": 1750,
+        "weighted_input_tokens": 26323188,
+        "weighted_output_tokens": 75346
+      },
+      {
+        "model": "deeprelay/kimi-k3.1-pro",
+        "input_tokens": 275,
+        "cached_input_tokens": 0,
+        "output_tokens": 86,
+        "usage_factor_milli": 30000,
+        "weighted_input_tokens": 8250,
+        "weighted_output_tokens": 2580
+      },
+      {
+        "model": "deeprelay/glm-5.3",
+        "input_tokens": 38,
+        "cached_input_tokens": 0,
+        "output_tokens": 72,
+        "usage_factor_milli": 12000,
+        "weighted_input_tokens": 456,
+        "weighted_output_tokens": 864
+      }
+    ],
+    "weekly_by_model": [
+      {
+        "model": "deeprelay/deepseek-v4.1-flash",
+        "input_tokens": 126407720,
+        "cached_input_tokens": 121359488,
+        "output_tokens": 981597,
+        "usage_factor_milli": 1000,
+        "weighted_input_tokens": 126407720,
+        "weighted_output_tokens": 981597
+      }
+    ],
+    "payg_estimate": {
+      "period_start": "2026-12-04T10:15:33Z",
+      "period_end": "2027-01-04T10:15:33Z",
+      "list_micro_cents": 464797833,
+      "uncached_micro_cents": 3997881044,
+      "input_tokens": 537081155,
+      "cached_input_tokens": 521098304
+    }
+  },
+  "plans": [
+    {
+      "key": "flat",
+      "name": "Base",
+      "price": { "amount_cents": 99, "currency": "usd", "interval": "month", "interval_count": 1 },
+      "quota": {
+        "input_tokens_monthly": 500000000,
+        "output_tokens_monthly": 50000000,
+        "weekly_input_tokens": 125000000,
+        "weekly_output_tokens": 12500000,
+        "max_usage_micro_cents": 10000000000,
+        "payg_discount_bp": 0,
+        "searches_monthly": 100
+      }
+    },
+    {
+      "key": "plus",
+      "name": "Plus",
+      "price": { "amount_cents": 499, "currency": "usd", "interval": "month", "interval_count": 1 },
+      "quota": {
+        "input_tokens_monthly": 2500000000,
+        "output_tokens_monthly": 250000000,
+        "weekly_input_tokens": 625000000,
+        "weekly_output_tokens": 62500000,
+        "max_usage_micro_cents": 50000000000,
+        "payg_discount_bp": 0,
+        "searches_monthly": 500
+      }
+    }
+  ],
+  "renew_from_balance": false,
+  "balance_payment": {
+    "balance_cents": 0,
+    "spendable_cents": 0,
+    "free_credit_cents": 0,
+    "pending_deposit_cents": 0
+  },
+  "under_review": false
+}

@@ -1,0 +1,153 @@
+{
+  "subscribed": true,
+  "status": "active",
+  "cancelAtPeriodEnd": false,
+  "currentPeriodStart": "2026-12-04T10:15:33Z",
+  "currentPeriodEnd": "2027-01-04T10:15:33Z",
+  "plan": {
+    "key": "plus",
+    "name": "Plus",
+    "price": {
+      "amountCents": 499,
+      "currency": "usd",
+      "interval": "month",
+      "intervalCount": 1
+    }
+  },
+  "quota": {
+    "inputTokensMonthly": 2500000000,
+    "outputTokensMonthly": 250000000,
+    "weeklyInputTokens": 625000000,
+    "weeklyOutputTokens": 62500000,
+    "maxUsageMicroCents": 50000000000,
+    "paygDiscountBp": 0,
+    "searchesMonthly": 500
+  },
+  "usage": {
+    "periodStart": "2026-12-04T10:15:33Z",
+    "periodEnd": "2027-01-04T10:15:33Z",
+    "weightedInputTokens": 596035399,
+    "weightedOutputTokens": 4269722,
+    "weeklyWeightedInputTokens": 126407720,
+    "weeklyWeightedOutputTokens": 981597,
+    "weekStart": "2026-12-11T05:55:46Z",
+    "weekResetsAt": "2026-12-18T05:55:46Z",
+    "costMicroCents": 464797833,
+    "recentPaygCalls24H": 0,
+    "searches": 0,
+    "byModel": [
+      {
+        "model": "deeprelay/deepseek-v4.1-flash",
+        "inputTokens": 517705885,
+        "cachedInputTokens": 502469888,
+        "outputTokens": 3615544,
+        "usageFactorMilli": 1000,
+        "weightedInputTokens": 517705885,
+        "weightedOutputTokens": 3615544
+      },
+      {
+        "model": "deeprelay/glm-5.4",
+        "inputTokens": 4333135,
+        "cachedInputTokens": 4072256,
+        "outputTokens": 47949,
+        "usageFactorMilli": 12000,
+        "weightedInputTokens": 51997620,
+        "weightedOutputTokens": 575388
+      },
+      {
+        "model": "deeprelay/glm-5.3-flash",
+        "inputTokens": 15041822,
+        "cachedInputTokens": 14556160,
+        "outputTokens": 43055,
+        "usageFactorMilli": 1750,
+        "weightedInputTokens": 26323188,
+        "weightedOutputTokens": 75346
+      },
+      {
+        "model": "deeprelay/kimi-k3.1-pro",
+        "inputTokens": 275,
+        "cachedInputTokens": 0,
+        "outputTokens": 86,
+        "usageFactorMilli": 30000,
+        "weightedInputTokens": 8250,
+        "weightedOutputTokens": 2580
+      },
+      {
+        "model": "deeprelay/glm-5.3",
+        "inputTokens": 38,
+        "cachedInputTokens": 0,
+        "outputTokens": 72,
+        "usageFactorMilli": 12000,
+        "weightedInputTokens": 456,
+        "weightedOutputTokens": 864
+      }
+    ],
+    "weeklyByModel": [
+      {
+        "model": "deeprelay/deepseek-v4.1-flash",
+        "inputTokens": 126407720,
+        "cachedInputTokens": 121359488,
+        "outputTokens": 981597,
+        "usageFactorMilli": 1000,
+        "weightedInputTokens": 126407720,
+        "weightedOutputTokens": 981597
+      }
+    ],
+    "paygEstimate": {
+      "periodStart": "2026-12-04T10:15:33Z",
+      "periodEnd": "2027-01-04T10:15:33Z",
+      "listMicroCents": 464797833,
+      "uncachedMicroCents": 3997881044,
+      "inputTokens": 537081155,
+      "cachedInputTokens": 521098304
+    }
+  },
+  "plans": [
+    {
+      "key": "flat",
+      "name": "Base",
+      "price": {
+        "amountCents": 99,
+        "currency": "usd",
+        "interval": "month",
+        "intervalCount": 1
+      },
+      "quota": {
+        "inputTokensMonthly": 500000000,
+        "outputTokensMonthly": 50000000,
+        "weeklyInputTokens": 125000000,
+        "weeklyOutputTokens": 12500000,
+        "maxUsageMicroCents": 10000000000,
+        "paygDiscountBp": 0,
+        "searchesMonthly": 100
+      }
+    },
+    {
+      "key": "plus",
+      "name": "Plus",
+      "price": {
+        "amountCents": 499,
+        "currency": "usd",
+        "interval": "month",
+        "intervalCount": 1
+      },
+      "quota": {
+        "inputTokensMonthly": 2500000000,
+        "outputTokensMonthly": 250000000,
+        "weeklyInputTokens": 625000000,
+        "weeklyOutputTokens": 62500000,
+        "maxUsageMicroCents": 50000000000,
+        "paygDiscountBp": 0,
+        "searchesMonthly": 500
+      }
+    }
+  ],
+  "renewFromBalance": false,
+  "balancePayment": {
+    "balanceCents": 0,
+    "spendableCents": 0,
+    "freeCreditCents": 0,
+    "pendingDepositCents": 0
+  },
+  "underReview": false
+}
