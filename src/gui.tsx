@@ -69,7 +69,10 @@ export default Plugin.define({
         ctx.add(Panel, {
             id: TAB,
             region: "side",
-            width: "narrow",
+            // Fixed pixels, not "narrow": the pane opens at a predictable width,
+            // and the panel's own max-width stops the content growing further
+            // when the divider is dragged.
+            width: 340,
             list: (input) => (input.open.includes(TAB) ? [tab] : []),
             render: () => <QuotaPanel />,
         })

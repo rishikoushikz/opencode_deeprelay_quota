@@ -584,10 +584,10 @@ function inspectorStat(label: string, meter: Meter): InspectorStat {
     }
 }
 
-/** `1.75x`, `12x`: the multiplier as a factor of the share beside it. */
+/** `1.75×`, `12×`: the multiplier as a factor of the share beside it. */
 export function factorTag(milli: number): string {
     const factor = milli / 1000
-    return `${Number.isInteger(factor) ? String(factor) : String(Number(factor.toFixed(2)))}x`
+    return `${Number.isInteger(factor) ? String(factor) : String(Number(factor.toFixed(2)))}×`
 }
 
 export function modelRows(models: readonly ModelUsage[], limit = 3): readonly InspectorModelRow[] {

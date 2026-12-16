@@ -346,18 +346,18 @@ test("inspector model rows put name, factor and share in that order", () => {
 
     assert.equal(view.models.length, 3)
     assert.equal(view.models[0]?.name, "deepseek-v4.1-flash")
-    assert.equal(view.models[0]?.factor, "1x")
+    assert.equal(view.models[0]?.factor, "1×")
     assert.match(view.models[0]?.share ?? "", /^\d+\.\d%$/)
     assert.equal(view.models[1]?.name, "glm-5.4")
-    assert.equal(view.models[1]?.factor, "12x")
-    assert.equal(view.models[2]?.factor, "1.75x")
+    assert.equal(view.models[1]?.factor, "12×")
+    assert.equal(view.models[2]?.factor, "1.75×")
 })
 
 test("factor tags stay compact", () => {
-    assert.equal(factorTag(1000), "1x")
-    assert.equal(factorTag(12000), "12x")
-    assert.equal(factorTag(1750), "1.75x")
-    assert.equal(factorTag(30000), "30x")
+    assert.equal(factorTag(1000), "1×")
+    assert.equal(factorTag(12000), "12×")
+    assert.equal(factorTag(1750), "1.75×")
+    assert.equal(factorTag(30000), "30×")
 })
 
 test("inspector states no-plan and stale honestly", () => {

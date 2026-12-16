@@ -85,7 +85,7 @@ export function QuotaPanel() {
                                 </div>
                                 <div class="drq-field">
                                     <span class="drq-field-label">Renews</span>
-                                    <span class="drq-field-value drq-nowrap">{d().renews}</span>
+                                    <span class="drq-field-value">{d().renews}</span>
                                     <span class="drq-sub">{d().renewsIn}</span>
                                 </div>
                             </div>
