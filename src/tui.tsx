@@ -158,13 +158,20 @@ export default Plugin.define({
         // hairline border, and padding so nothing touches the edge.
         const panel = () => context.theme.background.raised.base
         const hairline = () => context.theme.border.base
-        const accent = () => context.theme.hue.accent[500]
-        const track = () => context.theme.hue.neutral[700]
+        // Not hue.neutral[700]: that resolved to the panel background itself, so
+        // the used part of every bar was invisible.
+        const track = () => context.theme.text.faint
 
+        /**
+         * Green while comfortable, yellow under the warn threshold, red under
+         * the critical one. A bar you cannot read as a warning is a bar that
+         * hides the only thing worth knowing.
+         */
         const barColor = (level: MeterRow["level"]) => {
             if (level === "critical") return context.theme.text.feedback.error.base
             if (level === "warn") return context.theme.text.feedback.warning.base
-            return accent()
+            if (level === "ok") return context.theme.text.feedback.success.base
+            return context.theme.text.muted
         }
 
         const Divider = () => <box height={1}><text fg={hairline()}>{"─".repeat(200)}</text></box>
@@ -175,14 +182,22 @@ export default Plugin.define({
          * edge. The free space sits between them, which is what a table head
          * should look like.
          */
-        const SectionHead = (props: { readonly title: string; readonly note?: string }) => (
+        const SectionHead = (props: {
+            readonly title: string
+            readonly note?: string
+            readonly columns: ReturnType<typeof tuiColumns>
+        }) => (
             <box flexDirection="row" gap={1}>
                 <box flexGrow={1}>
                     <text fg={context.theme.text.muted}>{props.title}</text>
                 </box>
                 <Show when={props.note !== undefined}>
-                    <text fg={context.theme.text.faint}>{props.note}</text>
+                    {/* Ends over the value column, not past the percent column. */}
+                    <box flexDirection="row" justifyContent="flex-end">
+                        <text fg={context.theme.text.faint}>{props.note}</text>
+                    </box>
                 </Show>
+                <box width={props.columns.percent} />
             </box>
         )
 
@@ -207,6 +222,9 @@ export default Plugin.define({
             const view = tuiLayout(snapshot, Date.now(), state.stale)
             const columns = createMemo(() => tuiColumns(view))
 
+            // The spacer is what puts the figures on the right edge instead of
+            // leaving the dialog half empty: label and bar stay left, the
+            // spacer absorbs the slack, value and percent close the row.
             const Meter = (props: { readonly row: TuiMeterRow }) => (
                 <box flexDirection="row" gap={1}>
                     <box width={columns().label}>
@@ -216,6 +234,7 @@ export default Plugin.define({
                         <text fg={barColor(props.row.level)}>{props.row.filled}</text>
                         <text fg={track()}>{props.row.empty}</text>
                     </box>
+                    <box flexGrow={1} />
                     <box width={columns().value} flexDirection="row" justifyContent="flex-end">
                         <text fg={context.theme.text.base}>{props.row.value}</text>
                     </box>
@@ -254,12 +273,12 @@ export default Plugin.define({
                     <Divider />
 
                     <box flexDirection="column">
-                        <SectionHead title="Monthly" note="left / limit" />
+                        <SectionHead title="Monthly" note="left / limit" columns={columns()} />
                         <For each={view.monthly}>{(row) => <Meter row={row} />}</For>
                     </box>
 
                     <box flexDirection="column">
-                        <SectionHead title="Weekly" />
+                        <SectionHead title="Weekly" columns={columns()} />
                         <For each={view.weekly}>{(row) => <Meter row={row} />}</For>
                         <Show when={view.weeklyReset !== null}>
                             <text fg={context.theme.text.muted}>{`  ${view.weeklyReset}`}</text>
@@ -268,7 +287,7 @@ export default Plugin.define({
 
                     <Show when={view.cap !== null}>
                         <box flexDirection="column">
-                            <SectionHead title="Usage backstop" note="left / limit" />
+                            <SectionHead title="Usage backstop" note="left / limit" columns={columns()} />
                             <Meter row={view.cap!} />
                         </box>
                     </Show>

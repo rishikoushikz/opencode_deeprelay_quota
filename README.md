@@ -57,9 +57,12 @@ DT in 75% out 98% wk 77% 98% cap 99%
 ```
 
 The dialog is a panel, not a floating block: the theme's raised surface, a hairline border, padding on every
-side, and thin `━`/`─` bars where the filled part is the allowance left. Every column is computed from the
-widest value, so labels, bars, amounts and percentages line up across all three sections. Color appears only on
-the bars and percentages of a meter under 15% remaining.
+side, and thin `━`/`─` bars. The left column holds the label and bar; a flexible spacer pushes the amount and
+percentage to the right edge, so the dialog never has dead space in the middle.
+
+Bar and percentage follow the theme's own state colors: green while comfortable, amber below the
+`warnPercent` threshold (50 by default), red below `criticalPercent` (20). The used part of the bar is drawn in
+`text.faint`, a token that is guaranteed to read against a surface.
 
 ## Why weighted tokens matter
 

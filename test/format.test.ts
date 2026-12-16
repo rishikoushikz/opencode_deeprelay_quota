@@ -497,3 +497,36 @@ test("the terminal dialog omits the cap when the plan has none", () => {
     const columns = tuiColumns(view)
     assert.equal(columns.label, 3)
 })
+
+test("every meter row separates a visible filled run from a visible track", () => {
+    const view = tuiLayout(snapshot(), NOW, false)
+    const rows = [...view.monthly, ...view.weekly, ...(view.cap === null ? [] : [view.cap])]
+
+    for (const row of rows) {
+        // A row with no empty cells means the track is invisible; the bar then
+        // reads as a solid block and shows nothing about what is used.
+        if (row.percent !== "100%") {
+            assert.ok(row.empty.length > 0, `${row.label} needs a visible track`)
+        }
+        assert.ok(row.filled.length + row.empty.length === 12, `${row.label} bar width`)
+        assert.notEqual(row.filled, row.empty, `${row.label} fill and track must differ`)
+    }
+})
+
+test("the three tone bands each map to a distinct level", () => {
+    const body = JSON.parse(
+        readFileSync(fileURLToPath(new URL("./fixtures/plus-active.json", import.meta.url)), "utf8"),
+    ) as { usage: { weighted_input_tokens: number } }
+
+    const level = (used: number): string => {
+        const copy = structuredClone(body)
+        copy.usage.weighted_input_tokens = used
+        const result = parseSubscription(copy, { now: NOW })
+        if (!result.ok) throw new Error("parse")
+        return meterRow("monthlyInput", result.value.meters.monthlyInput, "in").level
+    }
+
+    assert.equal(level(600_000_000), "ok", "76% left is green")
+    assert.equal(level(1_750_000_000), "warn", "30% left is yellow")
+    assert.equal(level(2_275_000_000), "critical", "9% left is red")
+})
