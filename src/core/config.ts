@@ -59,6 +59,19 @@ function percent(value: unknown, fallback: number): number {
 }
 
 /**
+ * Reads an environment variable without assuming a Node runtime.
+ *
+ * A GUI plugin runs in a browser window, where `process` is not defined. Any
+ * unguarded `process.env` read there throws at module scope and takes the whole
+ * plugin down, so the lookup is guarded here once for every caller.
+ */
+export function readEnv(name: string): string | undefined {
+    const env = typeof process === "undefined" ? undefined : process.env
+    const value = env?.[name]
+    return typeof value === "string" ? value : undefined
+}
+
+/**
  * Resolves plugin options and the environment into one config object.
  *
  * The API key comes from `DEEPRELAY_API_KEY` only. An `apiKey` option is
@@ -66,7 +79,9 @@ function percent(value: unknown, fallback: number): number {
  */
 export function resolveConfig(input: ResolveConfigInput = {}): QuotaConfig {
     const options = input.options ?? {}
-    const env = input.env ?? process.env
+    // `env: {}` in a browser window: there is no environment there, and the GUI
+    // never needs the key because it reads quota over RPC.
+    const env = input.env ?? { DEEPRELAY_API_KEY: readEnv("DEEPRELAY_API_KEY") }
 
     const warnPercent = percent(options.warnPercent, WARN_THRESHOLD_PERCENT)
     const requestedCritical = percent(options.criticalPercent, CRITICAL_THRESHOLD_PERCENT)

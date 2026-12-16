@@ -46,14 +46,6 @@ export const DeepRelayQuota = Rpc.define({
                 required: ["stale"],
                 additionalProperties: false,
             },
-            errors: {
-                unavailable: {
-                    type: "object",
-                    properties: { message: { type: "string" } },
-                    required: ["message"],
-                    additionalProperties: false,
-                },
-            },
         },
     },
     events: {},

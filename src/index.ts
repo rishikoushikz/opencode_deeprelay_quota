@@ -32,15 +32,13 @@ export default Plugin.define({
         })
 
         await context.rpc.register(DeepRelayQuota, {
-            read: async (input, call) => {
+            read: async (input) => {
                 const force = (input as { force?: unknown }).force === true
                 const result = await cache.load(force)
 
-                // The error factory lives on the call context, not the plugin context.
-                if (result.snapshot === null && result.failure !== null) {
-                    return call.error("unavailable", result.failure.message, {})
-                }
-
+                // A failure is returned as data, not thrown: the window renders
+                // the same precise label the terminal does ("key missing",
+                // "auth failed"), instead of inferring one from a rejection.
                 return {
                     ...(result.snapshot === null
                         ? {}

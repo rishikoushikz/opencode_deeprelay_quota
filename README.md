@@ -126,8 +126,25 @@ OpenCode Desktop shows **no** terminal footer, so the plugin also ships a GUI pa
 └─────────────────────────────────────────────┘
 ```
 
-Install it exactly as above — there is no separate desktop step. The desktop app loads GUI plugins from its own
-background server, which already loads your `opencode.json(c)`, so a local plugin directory is picked up on restart.
+Install it exactly as above, then confirm the desktop app can see it. The desktop app loads GUI plugins from its own
+background server, and it reads plugins from `opencode.json(c)`. A directory found only by discovery is loaded as a
+server plugin, but **list the plugin in the global `opencode.json(c)`** so the desktop app is guaranteed to read it in
+every window:
+
+```jsonc title="~/.config/opencode/opencode.jsonc"
+{
+  "plugins": ["./plugins/deeprelay-quota"]
+}
+```
+
+Verify it is live before blaming the UI:
+
+```sh
+opencode api GET /api/plugin | grep -A6 deeprelay-quota
+```
+
+A working install reports `"gui": true` and `"status": "active"`. If `gui` is absent or the status is not `active`, the
+plugin failed to load and **Settings > Extensions > Plugins** says why.
 
 ### Why desktop needs the server part
 
