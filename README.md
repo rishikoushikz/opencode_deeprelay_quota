@@ -2,8 +2,15 @@
 
 Your **actual** [DeepRelay](https://deeprelay.ai) subscription quota, inside [OpenCode](https://opencode.ai).
 
-A TUI footer with remaining-quota percentages and a `/quota` command with the full breakdown — monthly and weekly
-meters, weighted usage, wallet, web searches, and reset dates — refreshed every 60 seconds.
+Two surfaces, one plugin:
+
+| Where | What you get |
+|---|---|
+| **Terminal (TUI)** | A footer line with remaining-quota percentages, and `/quota` with the full breakdown |
+| **Desktop app** | A colored quota pill above the composer, and a `/quota` slash command |
+
+Both cover the same data: monthly and weekly meters, weighted usage, wallet, web searches, and reset dates, refreshed
+every 60 seconds.
 
 ```
 DT in 75% out 98% wk 77% 98% cap 99%
@@ -101,6 +108,55 @@ server loads. Do not also add it to `cli.json`.
 
 The footer appears on the home screen and above the prompt. Type `/quota` for the breakdown.
 
+## Desktop app
+
+OpenCode Desktop shows **no** terminal footer, so the plugin also ships a GUI part. It adds:
+
+- **A quota pill above the composer**, beside the app's own background and todo pills. Its icon is colored from the
+  worst meter: green when comfortable, amber under `warnPercent`, red under `criticalPercent` or on any error.
+  Clicking it offers **Refresh**.
+- **`/quota`** in the composer's slash menu, plus **Show DeepRelay quota** in the command palette. Both show the
+  breakdown as a toast; `/quota refresh` forces a fetch first.
+
+```text
+┌─────────────────────────────────────────────┐
+│  in 74% 98% · wk 73% 98%   ← pill           │
+│                                             │
+│  Ask anything…                              │
+└─────────────────────────────────────────────┘
+```
+
+Install it exactly as above — there is no separate desktop step. The desktop app loads GUI plugins from its own
+background server, which already loads your `opencode.json(c)`, so a local plugin directory is picked up on restart.
+
+### Why desktop needs the server part
+
+A desktop window is a web page. It cannot read `DEEPRELAY_API_KEY` from the environment, and the page's origin is
+subject to CORS, so it cannot call `api.deeprelay.ai` directly. The plugin therefore splits the work:
+
+```text
+desktop window  ──RPC──▶  server part  ──HTTPS──▶  api.deeprelay.ai
+ (pill, /quota)            (holds the key)
+```
+
+The server part registers one RPC method and owns a single shared cache, so every window and tab reads the same
+snapshot and DeepRelay sees one request per minute, not one per window. The terminal path stays in-process; a local
+terminal attached to a remote server must not need that server's credentials.
+
+`gui-experimental` is the export name the desktop app requires, and its API is marked experimental by OpenCode. If a
+future release renames it, the terminal part keeps working untouched.
+
+### Building the desktop bundle
+
+The desktop app loads one prebuilt CommonJS file, so a source checkout needs `npm run build:gui` once:
+
+```sh
+npm install
+npm run build:gui     # writes dist/gui-experimental.cjs
+```
+
+A published package ships that file already; `prepublishOnly` builds it.
+
 ## Commands
 
 | Command | What it does |
@@ -108,6 +164,8 @@ The footer appears on the home screen and above the prompt. Type `/quota` for th
 | `/quota` | Full report: plan, every meter, searches, wallet, resets, top models |
 | `/quota refresh` | Force a fetch now, then show the report |
 | `/quota json` | The normalized snapshot as JSON (for bug reports) |
+
+All three work in the terminal; the first two also work in the desktop composer.
 
 `DeepRelay quota` and `Refresh DeepRelay quota` are also in the command palette (`ctrl+p`).
 

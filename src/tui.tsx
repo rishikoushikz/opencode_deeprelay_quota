@@ -4,12 +4,15 @@ import { createMemo, For, Show } from "solid-js"
 import { SubscriptionCache } from "./core/client.ts"
 import { resolveConfig } from "./core/config.ts"
 import {
+    alignLeft,
+    alignRight,
     failureText,
     footerFailureSegments,
     footerSegments,
-    reportText,
+    overview,
     staleMarker,
     type FooterSegment,
+    type MeterRow,
 } from "./core/format.ts"
 import type { QuotaFailure, QuotaSnapshot } from "./core/types.ts"
 
@@ -133,9 +136,10 @@ export default Plugin.define({
 
         const suffix = createMemo(() => (state.stale && state.snapshot !== null ? staleMarker() : ""))
 
+        // No `gap`: spacing is baked into the segments so columns stay exact.
         const Footer = () => {
             return (
-                <box flexDirection="row" gap={1}>
+                <box flexDirection="row">
                     <For each={segments()}>
                         {(segment) => <text fg={segmentColor(context, segment.level)}>{segment.text}</text>}
                     </For>
@@ -146,13 +150,111 @@ export default Plugin.define({
             )
         }
 
+        const COL_LABEL = 6
+        const COL_VALUE = 17
+        const COL_PERCENT = 9
+
+        const MeterLine = (props: { readonly row: MeterRow }) => (
+            <box flexDirection="row">
+                <text fg={context.theme.text.muted}>{alignLeft(props.row.label, COL_LABEL)}</text>
+                <text fg={segmentColor(context, props.row.level)}>{props.row.filled}</text>
+                <text fg={context.theme.text.faint}>{props.row.empty}</text>
+                <text fg={context.theme.text.base}>{alignRight(props.row.value, COL_VALUE)}</text>
+                <text fg={segmentColor(context, props.row.level)}>{alignRight(props.row.percent, COL_PERCENT)}</text>
+            </box>
+        )
+
+        const Section = (props: { readonly title: string; readonly note?: string | undefined }) => (
+            <text fg={context.theme.text.faint}>
+                {props.note === undefined ? props.title : alignLeft(props.title, 34) + props.note}
+            </text>
+        )
+
+        /** Structured detail view. Fixed columns, so no figure wraps mid-number. */
+        const QuotaDialog = () => {
+            const snapshot = state.snapshot
+            if (snapshot === null) {
+                return <text fg={context.theme.text.base}>No quota data yet.</text>
+            }
+            const view = overview(snapshot, Date.now(), state.stale)
+            return (
+                <box flexDirection="column" gap={1}>
+                    <box flexDirection="column">
+                        <text fg={context.theme.text.base}>{view.plan}</text>
+                        <text fg={context.theme.text.muted}>{view.renews}</text>
+                    </box>
+
+                    <box flexDirection="column">
+                        <Section title="MONTHLY" note="left / limit" />
+                        <For each={view.monthly}>{(row) => <MeterLine row={row} />}</For>
+                    </box>
+
+                    <box flexDirection="column">
+                        <Section title="WEEKLY" />
+                        <For each={view.weekly}>{(row) => <MeterLine row={row} />}</For>
+                        <Show when={view.weeklyReset !== null}>
+                            <text fg={context.theme.text.muted}>{`  ${view.weeklyReset}`}</text>
+                        </Show>
+                    </box>
+
+                    <Show when={view.cap !== null}>
+                        <box flexDirection="column">
+                            <Section title="USAGE BACKSTOP" note="left / limit" />
+                            <MeterLine row={view.cap!} />
+                        </box>
+                    </Show>
+
+                    <box flexDirection="column">
+                        <Show when={view.searches !== null}>
+                            <text fg={context.theme.text.base}>{`SEARCH  ${view.searches}`}</text>
+                        </Show>
+                        <Show when={view.wallet !== null}>
+                            <text fg={context.theme.text.muted}>{`WALLET  ${view.wallet}`}</text>
+                        </Show>
+                    </box>
+
+                    <Show when={view.models.length > 0}>
+                        <box flexDirection="column">
+                            <Section title="TOP MODELS" note="weighted share" />
+                            <For each={view.models}>{(line) => <text fg={context.theme.text.muted}>{`  ${line}`}</text>}</For>
+                        </box>
+                    </Show>
+
+                    <Show when={view.cache !== null}>
+                        <text fg={context.theme.text.muted}>{`CACHE  saved ${view.cache} vs uncached`}</text>
+                    </Show>
+
+                    <For each={view.notices}>
+                        {(notice) => <text fg={context.theme.text.feedback.warning.base}>{notice}</text>}
+                    </For>
+
+                    <text fg={context.theme.text.faint}>{`updated ${view.stamp} · /quota refresh · esc to close`}</text>
+                </box>
+            )
+        }
+
+        const openDialog = () => {
+            if (state.snapshot === null) {
+                void context.ui.dialog.alert({
+                    title: "DeepRelay quota",
+                    message: state.failure === null ? "No quota data yet." : failureText(state.failure),
+                })
+                return
+            }
+            context.ui.dialog.show(() => <QuotaDialog />)
+            // `show` resets presentation, so this must come after it.
+            context.ui.dialog.set({ size: "large", centered: true })
+        }
+
         const showReport = async (argument: string | undefined) => {
             const mode = (argument ?? "").trim().toLowerCase()
-
             try {
                 if (mode === "refresh" || mode === "r") {
                     await refresh(true)
-                } else if (mode === "json") {
+                    openDialog()
+                    return
+                }
+                if (mode === "json") {
                     const snapshot = state.snapshot
                     await context.ui.dialog.alert({
                         title: "DeepRelay quota (normalized JSON)",
@@ -163,28 +265,7 @@ export default Plugin.define({
                     })
                     return
                 }
-
-                const snapshot = state.snapshot
-                const failure = state.failure
-
-                if (snapshot === null) {
-                    await context.ui.dialog.alert({
-                        title: "DeepRelay quota",
-                        message: failure === null ? "No quota data yet." : failureText(failure),
-                    })
-                    return
-                }
-
-                const body = reportText(snapshot, {
-                    now: Date.now(),
-                    stale: state.stale,
-                    refreshIntervalMs: config.refreshIntervalMs,
-                })
-
-                const message =
-                    failure === null ? body : `${body}\n\nLast refresh failed:\n${failureText(failure)}`
-
-                await context.ui.dialog.alert({ title: "DeepRelay quota", message })
+                openDialog()
             } catch (error) {
                 context.ui.toast.show({
                     title: "DeepRelay quota",
@@ -207,8 +288,13 @@ export default Plugin.define({
         }, config.refreshIntervalMs)
         if (typeof timer === "object" && "unref" in timer && typeof timer.unref === "function") timer.unref()
 
-        const disposeHome = context.ui.slot({ append: "home.footer.status", render: () => <Footer /> })
+        // The prompt footer sits on its own line and stays readable. The bottom
+        // row is shared with OpenCode's MCP/plugin/version indicators, so it is
+        // opt-in rather than the default.
         const disposePrompt = context.ui.slot({ append: "prompt.footer.status", render: () => <Footer /> })
+        const disposeHome = config.homeFooter
+            ? context.ui.slot({ append: "home.footer.status", render: () => <Footer /> })
+            : () => {}
 
         context.keymap.layer(() => ({
             mode: "global",

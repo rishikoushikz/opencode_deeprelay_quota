@@ -4,11 +4,16 @@ import { fileURLToPath } from "node:url"
 import { test } from "node:test"
 import { buildMeter } from "../src/core/compute.ts"
 import {
+    alignLeft,
+    alignRight,
+    barSegments,
     failureText,
     footerFailureSegments,
     footerSegments,
     footerText,
     formatCents,
+    meterRow,
+    overview,
     formatFactor,
     formatMicroCents,
     formatRelative,
@@ -57,12 +62,25 @@ test("footer shows remaining percentages for every meter", () => {
     const value = snapshot()
     const text = footerText(value, { style: "full", showWallet: false })
 
-    assert.equal(text, "DT in 76% out 98% · wk 79% 98% · cap 99%")
+    // The cap is green on this account, so it is suppressed as noise.
+    assert.equal(text, "DT in 76% 98% · wk 79% 98%")
+})
+
+test("the cap appears in the footer only once it becomes the risk", () => {
+    const body = JSON.parse(
+        readFileSync(fileURLToPath(new URL("./fixtures/plus-active.json", import.meta.url)), "utf8"),
+    ) as { usage: { cost_micro_cents: number } }
+    body.usage.cost_micro_cents = 45_000_000_000 // $450 of a $500 cap spent -> 10% left
+    const result = parseSubscription(body, { now: NOW })
+    assert.equal(result.ok, true)
+    if (!result.ok) return
+
+    assert.equal(footerText(result.value, { style: "full", showWallet: false }), "DT in 76% 98% · wk 79% 98% · cap 10%")
 })
 
 test("compact footer fits a narrow terminal", () => {
     const text = footerText(snapshot(), { style: "compact", showWallet: false })
-    assert.equal(text, "DT 76%/98% · 79%/98%")
+    assert.equal(text, "DT 76% 98% · 79% 98%")
 })
 
 test("wallet can be shown in the footer on request", () => {
@@ -74,9 +92,12 @@ test("footer segments color each meter separately", () => {
     const segments = footerSegments(snapshot(), { style: "full", showWallet: false })
     const meters = segments.filter((segment) => /^\d+%$/.test(segment.text))
 
-    assert.equal(meters.length, 5)
+    assert.equal(meters.length, 4, "four token meters; the cap is suppressed")
     assert.ok(meters.every((segment) => segment.level === "ok"))
     assert.equal(segments[0]?.level, "unknown", "the DT label is neutral")
+    // Spacing lives in the segments so the caller renders with no gap.
+    assert.equal(segments[0]?.text, "DT ")
+    assert.ok(segments.some((segment) => segment.text === " · "))
 })
 
 test("footer degrades for no-plan and unreadable-meter states", () => {
@@ -168,4 +189,104 @@ test("failure text explains the fix", () => {
     assert.match(failureText({ kind: "missing_key", message: "DEEPRELAY_API_KEY is not set." }), /export DEEPRELAY_API_KEY/)
     assert.match(failureText({ kind: "forbidden", message: "nope" }), /billing:read/)
     assert.match(failureText({ kind: "unknown", message: "odd", requestId: "req_1" }), /Request id: req_1/)
+})
+
+test("bars fill from the allowance left and never overstate", () => {
+    const zero = barSegments(0, 10)
+    assert.equal(zero.filled, "")
+    assert.equal(zero.empty, "░".repeat(10))
+
+    const tiny = barSegments(1, 10)
+    assert.equal(tiny.filled.length, 1, "any allowance left shows at least one cell")
+
+    const fifty = barSegments(50, 10)
+    assert.equal(fifty.filled.length, 5)
+    assert.equal(fifty.filled.length + fifty.empty.length, 10)
+
+    // 99% must not render as a full bar, or it reads as "nothing spent".
+    const almost = barSegments(99, 14)
+    assert.equal(almost.filled.length, 13)
+
+    const full = barSegments(100, 14)
+    assert.equal(full.filled.length, 14)
+    assert.equal(full.empty, "")
+
+    const unknown = barSegments(null, 8)
+    assert.equal(unknown.filled, "")
+    assert.equal(unknown.empty.length, 8)
+})
+
+test("meter rows put remaining over the limit in one column", () => {
+    const value = snapshot()
+    const row = meterRow("monthlyInput", value.meters.monthlyInput, "in")
+
+    assert.equal(row.label, "in")
+    assert.equal(row.value, "1.9B / 2.5B")
+    assert.equal(row.percent, "76%")
+    assert.equal(row.level, "ok")
+    assert.equal(row.filled.length + row.empty.length, 14)
+
+    const cap = meterRow("backstop", value.meters.backstop, "cap")
+    assert.equal(cap.value, "$495.35 / $500", "a whole-dollar cap drops its cents")
+    assert.equal(cap.percent, "99%")
+})
+
+test("columns align to a fixed width", () => {
+    assert.equal(alignRight("1.9B", 6), "  1.9B")
+    assert.equal(alignRight("abcdef", 6), "abcdef")
+    assert.equal(alignLeft("in", 4), "in  ")
+    // A value longer than its column is never truncated mid-figure.
+    assert.equal(alignRight("$495.35 / $500.00", 4), "$495.35 / $500.00")
+})
+
+test("overview carries every field the dialog draws", () => {
+    const view = overview(snapshot(), NOW, false)
+
+    assert.equal(view.plan, "Plus · $4.99/month · active")
+    assert.match(view.renews, /^Renews .* · in 19d 4h$/)
+    assert.equal(view.monthly.length, 2)
+    assert.equal(view.weekly.length, 2)
+    assert.equal(view.monthly[0]?.label, "in")
+    assert.equal(view.weekly[1]?.label, "out")
+    assert.match(view.weeklyReset ?? "", /^resets .* · in 2d 0h$/)
+    assert.equal(view.cap?.percent, "99%")
+    assert.equal(view.searches, "0 / 500 used this month")
+    assert.equal(view.wallet, "$0.00 · plan only, no credit fallback")
+    assert.equal(view.models.length, 3)
+    assert.equal(view.cache, "$35.33")
+    assert.equal(view.stamp, "just now")
+    assert.deepEqual(view.notices, [])
+})
+
+test("overview flags stale data and account notices", () => {
+    const raw = JSON.parse(
+        readFileSync(fileURLToPath(new URL("./fixtures/plus-active.json", import.meta.url)), "utf8"),
+    ) as Record<string, unknown> & { usage: Record<string, unknown> }
+    raw.cancel_at_period_end = true
+    raw.under_review = true
+    raw.usage.recent_payg_calls_24h = 3
+    const result = parseSubscription(raw, { now: NOW })
+    assert.equal(result.ok, true)
+    if (!result.ok) return
+
+    const view = overview(result.value, NOW + 30_000, true)
+    assert.equal(view.stamp, "30s ago · cached")
+    assert.equal(view.notices.length, 3)
+    assert.match(view.notices[0] ?? "", /under review/)
+    assert.match(view.notices[1] ?? "", /Cancels at period end/)
+    assert.match(view.notices[2] ?? "", /3 call\(s\).*last 24h/)
+})
+
+test("overview handles an unlimited meter", () => {
+    const raw = JSON.parse(
+        readFileSync(fileURLToPath(new URL("./fixtures/plus-active.json", import.meta.url)), "utf8"),
+    ) as Record<string, unknown>
+    ;(raw.quota as Record<string, unknown>).weekly_output_tokens = 0
+    const result = parseSubscription(raw, { now: NOW })
+    assert.equal(result.ok, true)
+    if (!result.ok) return
+
+    const view = overview(result.value, NOW, false)
+    assert.equal(view.weekly[1]?.percent, "unlimited")
+    assert.equal(view.weekly[1]?.filled, "")
 })

@@ -25,6 +25,12 @@ export interface QuotaConfig {
     readonly footerStyle: "full" | "compact"
     /** Show the wallet balance in the footer, not only in `/quota`. */
     readonly showWalletInFooter: boolean
+    /**
+     * Mirror the footer onto the very bottom row. Off by default: that row also
+     * carries OpenCode's MCP, plugin and version indicators, and a quota line
+     * there is unreadable.
+     */
+    readonly homeFooter: boolean
     /** Log one line per refresh to the OpenCode log. Never logs the key. */
     readonly debug: boolean
 }
@@ -80,6 +86,7 @@ export function resolveConfig(input: ResolveConfigInput = {}): QuotaConfig {
         criticalPercent: Math.max(1, Math.min(requestedCritical, warnPercent - 1)),
         footerStyle: options.footerStyle === "compact" ? "compact" : "full",
         showWalletInFooter: options.showWalletInFooter === true,
+        homeFooter: options.homeFooter === true,
         debug: options.debug === true,
     }
 }

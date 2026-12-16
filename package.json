@@ -10,10 +10,13 @@
   "exports": {
     ".": "./src/index.ts",
     "./tui": "./src/tui.tsx",
+    "./gui-experimental": "./dist/gui-experimental.cjs",
+    "./rpc": "./src/rpc.ts",
     "./package.json": "./package.json"
   },
   "files": [
     "src",
+    "dist",
     "README.md",
     "LICENSE"
   ],
@@ -36,7 +39,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test test/*.test.ts",
     "check": "npm run typecheck && npm test",
-    "prepublishOnly": "npm run check"
+    "prepublishOnly": "npm run build:gui && npm run check",
+    "build:gui": "vite build"
   },
   "dependencies": {
     "@opencode/plugin": "^2.1.2"
@@ -63,6 +67,8 @@
     "@opentui/solid": "^0.9.18",
     "@types/node": "^22.10.0",
     "solid-js": "^1.9.5",
-    "typescript": "^5.9.0"
+    "typescript": "^5.9.0",
+    "vite": "^8.4.4",
+    "vite-plugin-solid": "^2.11.17"
   }
 }

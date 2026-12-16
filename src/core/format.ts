@@ -32,6 +32,12 @@ export function formatMicroCents(microCents: number | null, digits: number = 2):
     return `$${rounded.toFixed(digits)}`
 }
 
+/** Money with the cents dropped when they are zero, keeping columns narrow. */
+export function formatMicroCentsCompact(microCents: number | null): string {
+    const full = formatMicroCents(microCents)
+    return full.endsWith(".00") ? full.slice(0, -3) : full
+}
+
 export function formatCents(cents: number | null): string {
     if (cents === null || !Number.isFinite(cents)) return "?"
     return `$${(Math.floor(cents) / 100).toFixed(2)}`
@@ -69,16 +75,27 @@ export function footerText(snapshot: QuotaSnapshot, options: FooterOptions): str
     if (!snapshot.meterAvailable) return "DT meter ?"
 
     const m = snapshot.meters
+    const cap = visibleCap(m.backstop)
 
     if (options.style === "compact") {
-        return `DT ${fraction(m.monthlyInput)}/${fraction(m.monthlyOutput)} · ${fraction(m.weeklyInput)}/${fraction(m.weeklyOutput)}`
+        const base = `DT ${fraction(m.monthlyInput)} ${fraction(m.monthlyOutput)} · ${fraction(m.weeklyInput)} ${fraction(m.weeklyOutput)}`
+        return `${base}${cap === null ? "" : ` · cap ${fraction(cap)}`}`
     }
 
-    const monthly = `DT in ${fraction(m.monthlyInput)} out ${fraction(m.monthlyOutput)}`
+    const monthly = `DT in ${fraction(m.monthlyInput)} ${fraction(m.monthlyOutput)}`
     const weekly = `wk ${fraction(m.weeklyInput)} ${fraction(m.weeklyOutput)}`
-    const backstop = m.backstop.percent === null ? "" : ` · cap ${fraction(m.backstop)}`
-    const wallet = options.showWallet && snapshot.wallet !== null ? ` · $${formatCents(snapshot.wallet.balanceCents).slice(1)}` : ""
+    const backstop = cap === null ? "" : ` · cap ${fraction(cap)}`
+    const wallet = options.showWallet && snapshot.wallet !== null ? ` · ${formatCents(snapshot.wallet.balanceCents)}` : ""
     return `${monthly} · ${weekly}${backstop}${wallet}`
+}
+
+/**
+ * The usage backstop only earns footer space once it is the thing running out.
+ * While it is green every token meter runs out first, so showing it is noise.
+ */
+function visibleCap(meter: Meter): Meter | null {
+    if (meter.percent === null) return null
+    return meterLevel(meter) === "ok" ? null : meter
 }
 
 const FAILURE_LABEL: Record<QuotaFailure["kind"], string> = {
@@ -107,51 +124,40 @@ export interface FooterSegment {
 /**
  * Footer split into independently colored segments, so each meter shows its
  * own green/yellow/red state instead of one color for the whole line.
+ *
+ * Spacing is part of the segment text (`"DT in "`, `" · "`), so the caller can
+ * lay the segments out with no `gap` and keep the columns exact.
  */
 export function footerSegments(snapshot: QuotaSnapshot, options: FooterOptions): readonly FooterSegment[] {
     if (!snapshot.subscribed) return [{ text: "DT no plan", level: "none" }]
     if (!snapshot.meterAvailable) return [{ text: "DT meter ?", level: "unavailable" }]
 
     const m = snapshot.meters
-    const segments: FooterSegment[] = [{ text: "DT", level: "unknown" }]
+    const segments: FooterSegment[] = [{ text: "DT ", level: "unknown" }]
+
+    const pair = (label: string, first: MeterId, second: MeterId) => {
+        segments.push({ text: label, level: "unknown" })
+        segments.push({ text: fraction(m[first]), level: meterLevel(m[first]) })
+        segments.push({ text: " ", level: "unknown" })
+        segments.push({ text: fraction(m[second]), level: meterLevel(m[second]) })
+    }
 
     if (options.style === "compact") {
-        const pairs: readonly [MeterId, string][] = [
-            ["monthlyInput", ""],
-            ["monthlyOutput", ""],
-            ["weeklyInput", "w"],
-            ["weeklyOutput", "w"],
-        ]
-        let index = 0
-        for (const [id, prefix] of pairs) {
-            const meter = m[id]
-            segments.push({ text: `${prefix}${fraction(meter)}`, level: meterLevel(meter) })
-            index += 1
-            if (index === 2) segments.push({ text: "·", level: "unknown" })
-        }
-        return segments
+        pair("", "monthlyInput", "monthlyOutput")
+    } else {
+        pair("in ", "monthlyInput", "monthlyOutput")
     }
 
-    const groups: readonly { readonly label: string; readonly ids: readonly MeterId[] }[] = [
-        { label: "in", ids: ["monthlyInput"] },
-        { label: "out", ids: ["monthlyOutput"] },
-        { label: "wk", ids: ["weeklyInput", "weeklyOutput"] },
-    ]
+    segments.push({ text: " · ", level: "unknown" })
+    pair("wk ", "weeklyInput", "weeklyOutput")
 
-    for (const group of groups) {
-        segments.push({ text: group.label, level: "unknown" })
-        for (const id of group.ids) {
-            const meter = m[id]
-            segments.push({ text: fraction(meter), level: meterLevel(meter) })
-        }
-    }
-
-    if (m.backstop.percent !== null) {
-        segments.push({ text: "cap", level: "unknown" })
-        segments.push({ text: fraction(m.backstop), level: meterLevel(m.backstop) })
+    const cap = visibleCap(m.backstop)
+    if (cap !== null) {
+        segments.push({ text: " · cap ", level: "unknown" })
+        segments.push({ text: fraction(cap), level: meterLevel(cap) })
     }
     if (options.showWallet && snapshot.wallet !== null) {
-        segments.push({ text: formatCents(snapshot.wallet.balanceCents), level: "unknown" })
+        segments.push({ text: ` · ${formatCents(snapshot.wallet.balanceCents)}`, level: "unknown" })
     }
     return segments
 }
@@ -381,4 +387,133 @@ export function failureText(failure: QuotaFailure): string {
             break
     }
     return lines.join("\n")
+}
+
+// ---------------------------------------------------------------------------
+// Detail view: bars, fixed columns, and one structured overview.
+// Kept out of the JSX so layout maths is unit-testable without a renderer.
+// ---------------------------------------------------------------------------
+
+const BAR_FULL = "█"
+const BAR_EMPTY = "░"
+
+/** Filled cells represent the allowance left. 99% is not a full bar. */
+export function barSegments(percent: number | null, width = 14): { readonly filled: string; readonly empty: string } {
+    if (percent === null) return { filled: "", empty: BAR_EMPTY.repeat(width) }
+    const clamped = Math.max(0, Math.min(100, percent))
+    const cells =
+        clamped >= 100 ? width : Math.max(clamped > 0 ? 1 : 0, Math.floor((clamped / 100) * width))
+    return { filled: BAR_FULL.repeat(cells), empty: BAR_EMPTY.repeat(width - cells) }
+}
+
+export interface MeterRow {
+    readonly id: MeterId
+    readonly label: string
+    readonly filled: string
+    readonly empty: string
+    /** `remaining / limit`, already shortened. */
+    readonly value: string
+    readonly percent: string
+    readonly level: QuotaLevel
+}
+
+export function meterRow(id: MeterId, meter: Meter, label: string, width = 14): MeterRow {
+    const { filled, empty } = barSegments(meter.percent, width)
+    const left = formatMeterValue(meter, meter.remaining)
+    // A whole-dollar cap reads better without `.00`, and the value column is fixed width.
+    const limit = meter.unit === "microCents" ? formatMicroCentsCompact(meter.limit) : formatMeterValue(meter, meter.limit)
+    const percent = percentLeft(meter, 0)
+    return {
+        id,
+        label,
+        filled,
+        empty,
+        value: meter.limit === null ? `${left} left` : `${left} / ${limit}`,
+        percent: percent === null ? "unlimited" : `${percent.toFixed(0)}%`,
+        level: meterLevel(meter),
+    }
+}
+
+export function alignRight(value: string, width: number): string {
+    return value.length >= width ? value : " ".repeat(width - value.length) + value
+}
+
+export function alignLeft(value: string, width: number): string {
+    return value.length >= width ? value : value + " ".repeat(width - value.length)
+}
+
+export interface QuotaOverview {
+    readonly plan: string
+    readonly renews: string
+    readonly monthly: readonly MeterRow[]
+    readonly weekly: readonly MeterRow[]
+    readonly weeklyReset: string | null
+    readonly cap: MeterRow | null
+    readonly searches: string | null
+    readonly wallet: string | null
+    readonly models: readonly string[]
+    readonly cache: string | null
+    readonly stamp: string
+    readonly notices: readonly string[]
+}
+
+/** One structured view for the dialog, so the JSX stays a dumb renderer. */
+export function overview(snapshot: QuotaSnapshot, now: number, stale: boolean): QuotaOverview {
+    const m = snapshot.meters
+
+    const notices: string[] = []
+    if (snapshot.underReview) notices.push("Plan is under review; plan coverage is paused.")
+    if (snapshot.cancelAtPeriodEnd) notices.push("Cancels at period end; coverage continues until then.")
+    if (snapshot.renewFromBalance) notices.push("Renews from wallet balance.")
+    if ((snapshot.recentPaygCalls24h ?? 0) > 0) {
+        notices.push(`${snapshot.recentPaygCalls24h} call(s) billed to your wallet in the last 24h.`)
+    }
+
+    const age = now - snapshot.fetchedAt
+    const stamp = `${age < 5_000 ? "just now" : `${formatRelative(snapshot.fetchedAt, now)} ago`}${stale ? " · cached" : ""}`
+
+    const price =
+        snapshot.plan.priceCents === null
+            ? ""
+            : ` · ${formatCents(snapshot.plan.priceCents)}/${snapshot.plan.interval ?? "period"}`
+
+    const wallet = snapshot.wallet
+    const walletText =
+        wallet === null
+            ? null
+            : `${formatCents(wallet.balanceCents)}${
+                  wallet.spendableCents === 0 && wallet.pendingDepositCents === 0
+                      ? " · plan only, no credit fallback"
+                      : wallet.pendingDepositCents > 0
+                        ? ` · ${formatCents(wallet.pendingDepositCents)} pending`
+                        : ""
+              }`
+
+    return {
+        plan: `${snapshot.plan.name}${price} · ${snapshot.status ?? "unknown"}`,
+        renews:
+            snapshot.periodEnd === null
+                ? "No billing period reported"
+                : `Renews ${formatTimestamp(snapshot.periodEnd)} · in ${formatRelative(now, snapshot.periodEnd)}`,
+        monthly: [
+            meterRow("monthlyInput", m.monthlyInput, "in"),
+            meterRow("monthlyOutput", m.monthlyOutput, "out"),
+        ],
+        weekly: [
+            meterRow("weeklyInput", m.weeklyInput, "in"),
+            meterRow("weeklyOutput", m.weeklyOutput, "out"),
+        ],
+        weeklyReset:
+            snapshot.weekResetsAt === null
+                ? null
+                : `resets ${formatTimestamp(snapshot.weekResetsAt)} · in ${formatRelative(now, snapshot.weekResetsAt)}`,
+        cap: m.backstop.percent === null ? null : meterRow("backstop", m.backstop, "cap"),
+        searches:
+            snapshot.searches === null ? null : `${snapshot.searches.used} / ${snapshot.searches.limit} used this month`,
+        wallet: walletText,
+        models: topModels(snapshot.byModel, 3),
+        cache: formatCacheSaved(snapshot),
+        stamp,
+        notices,
+    }
 }
