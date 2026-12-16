@@ -1,13 +1,17 @@
 # opencode-deeprelay-quota
 
+[![npm](https://img.shields.io/npm/v/opencode-deeprelay-quota.svg)](https://www.npmjs.com/package/opencode-deeprelay-quota)
+[![CI](https://github.com/rishikoushikz/opencode_deeprelay_quota/actions/workflows/ci.yml/badge.svg)](https://github.com/rishikoushikz/opencode_deeprelay_quota/actions/workflows/ci.yml)
+[![license](https://img.shields.io/npm/l/opencode-deeprelay-quota.svg)](./LICENSE)
+
 Your **actual** [DeepRelay](https://deeprelay.ai) subscription quota, inside [OpenCode](https://opencode.ai).
 
 Two surfaces, one plugin:
 
 | Where | What you get |
 |---|---|
-| **Terminal (TUI)** | A footer line with remaining-quota percentages, and `/quota` with the full breakdown |
-| **Desktop app** | A colored quota pill above the composer, and a `/quota` slash command |
+| **Terminal (TUI)** | A footer line with remaining-quota percentages, and a `/quota` panel |
+| **Desktop app** | A usage ring in the header, and a Quota tab in the right-hand inspector |
 
 Both cover the same data: monthly and weekly meters, weighted usage, wallet, web searches, and reset dates, refreshed
 every 60 seconds.
@@ -75,14 +79,17 @@ footer reflects the 52M.
 
 ## Install
 
-Works with **OpenCode 2.1 or newer** on the terminal and the desktop app. Nothing to build, no Bun, no Python, and no
-runtime dependency beyond the SDK that OpenCode already provides.
+```sh
+opencode plugin add opencode-deeprelay-quota
+```
 
-The repository ships the prebuilt desktop bundle (`dist/gui-experimental.cjs`) and the TypeScript sources, so a clone
-is installable as-is. You do **not** need `npm install` unless you want to develop the plugin.
+That is the whole install. It works with **OpenCode 2.1 or newer** on the terminal and the desktop app, with nothing
+to build, no Bun, no Python, and no runtime dependency beyond the SDK OpenCode already provides.
 
-Install from the repository, not npm: the package is not published yet, so `opencode plugin add
-opencode-deeprelay-quota` would fail. Use the clone steps below.
+The published package carries the prebuilt desktop bundle (`dist/gui-experimental.cjs`), so the desktop part works
+without a build step.
+
+Prefer not to use the plugin manager? See [Manual install](#manual-install).
 
 ### 1. Set the API key
 
@@ -112,9 +119,26 @@ echo $DEEPRELAY_API_KEY
 systemctl --user show-environment | grep DEEPRELAY_API_KEY
 ```
 
-### 2. Install the plugin
+### 2. Confirm the plugin is registered
 
-Clone it, then copy the files OpenCode needs into its global plugin folder:
+`opencode plugin add` writes the entry to your global config. Check it:
+
+```jsonc title="~/.config/opencode/opencode.jsonc"
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": ["opencode-deeprelay-quota"]
+}
+```
+
+The desktop app reads plugins from `opencode.json(c)`, so this one entry is what makes the Quota tab appear in every
+window. One entry loads all three parts: server, terminal and desktop.
+
+Pin a version with `opencode plugin add opencode-deeprelay-quota@1.2.0`, or let it follow releases with
+`opencode-deeprelay-quota@^1.0.0`.
+
+#### Manual install
+
+Without the plugin manager, copy the files OpenCode needs:
 
 ```sh
 git clone https://github.com/rishikoushikz/opencode_deeprelay_quota
@@ -124,39 +148,16 @@ cp -r opencode_deeprelay_quota/src opencode_deeprelay_quota/dist \
       ~/.config/opencode/plugins/deeprelay-quota/
 ```
 
-Those 17 files are the whole plugin. Tests, CI config and git history are left behind because OpenCode does not read
-them.
-
-Nothing else to install: OpenCode resolves `@opencode/plugin` at runtime. Do not copy `node_modules` in — it is not
-used and only slows plugin discovery.
-
-<details>
-<summary>Copying the whole repository instead</summary>
-
-`cp -r opencode_deeprelay_quota ~/.config/opencode/plugins/deeprelay-quota` also works: the extra files are ignored.
-It just leaves test fixtures, a `.github` workflow and a `.git` directory in your plugin folder.
-
-</details>
-
-Then list it in `~/.config/opencode/opencode.jsonc` so the **desktop app** picks it up in every window:
+Then point the config at the folder:
 
 ```jsonc
 {
-  "$schema": "https://opencode.ai/config.json",
   "plugins": ["./plugins/deeprelay-quota"]
 }
 ```
 
-The terminal would find the folder by discovery alone, but the desktop app reads plugins from `opencode.json(c)`.
-Listing it in both places is harmless — one entry loads the whole package: server part, terminal part and desktop part.
-
-To keep the clone where it is instead of copying, point the config at the absolute path:
-
-```jsonc
-{
-  "plugins": [{ "package": "/absolute/path/to/opencode_deeprelay_quota" }]
-}
-```
+Those 17 files are the whole plugin; tests and CI config are left behind because OpenCode does not read them. OpenCode
+resolves `@opencode/plugin` at runtime, so do not copy `node_modules` in — it is unused and only slows discovery.
 
 ### 3. Restart OpenCode
 
@@ -186,24 +187,25 @@ Then remove its line from `opencode.jsonc` and restart.
 
 ### Updating
 
-The install in step 2 is a **copy**, so it has no `.git` and `git pull` does not work inside it. Re-copy from a fresh
-clone:
-
 ```sh
-cd ~ && rm -rf opencode_deeprelay_quota
-git clone https://github.com/rishikoushikz/opencode_deeprelay_quota
-cp -r opencode_deeprelay_quota ~/.config/opencode/plugins/deeprelay-quota
+opencode plugin update opencode-deeprelay-quota
 ```
 
-Then restart OpenCode. A release ships an updated `dist/gui-experimental.cjs`, so there is nothing to build.
+Then restart OpenCode. A release carries its own `dist/gui-experimental.cjs`, so there is nothing to build.
 
-If you would rather update with `git pull`, install as a git checkout instead of a copy — clone straight into the
-plugin directory and point your config at it:
+To check first:
 
 ```sh
-git clone https://github.com/rishikoushikz/opencode_deeprelay_quota ~/.config/opencode/plugins/deeprelay-quota
-# later
-git -C ~/.config/opencode/plugins/deeprelay-quota pull
+opencode plugin check
+```
+
+A manual install is a copy with no `.git`, so `git pull` does not work inside it. Re-copy from a fresh clone instead,
+or clone straight into the plugin directory if you would rather pull:
+
+```sh
+git clone https://github.com/rishikoushikz/opencode_deeprelay_quota \
+  ~/.config/opencode/plugins/deeprelay-quota
+git -C ~/.config/opencode/plugins/deeprelay-quota pull    # later
 ```
 
 Only rebuild (`npm ci && npm run build:gui`) if you edited anything under `src/gui/` yourself.
@@ -435,19 +437,22 @@ Verified plugin APIs, not guessed ones:
 
 ## Publishing (maintainers)
 
-Other users install from the repository today because the package is not on npm. To make `opencode plugin add
-opencode-deeprelay-quota` work:
+The package is published as [`opencode-deeprelay-quota`](https://www.npmjs.com/package/opencode-deeprelay-quota). To
+release:
 
 ```sh
+npm version patch    # or minor / major; published versions cannot be reused
 npm run check        # typecheck both projects and run the tests
 npm run build:gui    # refresh dist/gui-experimental.cjs, which npm carries
 npm publish --access public
+git push --follow-tags
 ```
 
-`package.json` already lists `dist` in `files`, so the prebuilt desktop bundle ships with the package and users never
-need a build step. `prepublishOnly` re-runs the build and the checks.
+`package.json` lists `dist` in `files`, so the prebuilt desktop bundle ships with the package and users never need a
+build step. `prepublishOnly` re-runs the build and the checks.
 
-Bump `version` first: published versions cannot be reused.
+Releasing without rebuilding `dist` publishes a desktop bundle that does not match `src/`. If a release changes
+anything under `src/gui/`, run `npm run build:gui` and commit the result before tagging.
 
 ## Development
 
