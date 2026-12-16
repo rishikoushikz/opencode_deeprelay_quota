@@ -653,3 +653,166 @@ export function inspector(snapshot: QuotaSnapshot, now: number, stale: boolean):
         stamp: age < 5_000 ? "just now" : `${formatRelative(snapshot.fetchedAt, now)} ago`,
     }
 }
+
+// ---------------------------------------------------------------------------
+// Terminal dialog layout.
+//
+// The terminal cannot style a table, so alignment has to be computed. Every
+// row is padded to a fixed column so labels, bars, values and percentages line
+// up across sections. Widths are derived from the data, so a wider limit only
+// widens that column for every row at once.
+// ---------------------------------------------------------------------------
+
+/** Thin bars: a smooth block per filled cell, a light line per empty one. */
+export const BAR_CELL_FULL = "━"
+export const BAR_CELL_EMPTY = "─"
+
+export interface TuiMeterRow {
+    readonly label: string
+    /** The filled part of the bar: quota remaining. */
+    readonly filled: string
+    /** The empty part of the bar: quota used. */
+    readonly empty: string
+    readonly value: string
+    readonly percent: string
+    readonly level: QuotaLevel
+}
+
+export interface TuiModelRow {
+    readonly name: string
+    readonly factor: string
+    readonly share: string
+}
+
+export interface TuiLayout {
+    readonly title: string
+    readonly plan: string
+    readonly price: string
+    /** Only when the subscription is active. */
+    readonly status: string | null
+    readonly renews: string
+    readonly monthly: readonly TuiMeterRow[]
+    readonly weekly: readonly TuiMeterRow[]
+    readonly weeklyReset: string | null
+    readonly cap: TuiMeterRow | null
+    readonly searches: string | null
+    readonly wallet: string | null
+    readonly models: readonly TuiModelRow[]
+    readonly cache: string | null
+    readonly stamp: string
+    readonly hints: string
+    readonly notices: readonly string[]
+}
+
+/** Filled cells represent the allowance left, so a healthy bar reads as full. */
+export function tuiBar(percent: number | null, width = 12): { readonly filled: string; readonly empty: string } {
+    if (percent === null) return { filled: "", empty: BAR_CELL_EMPTY.repeat(width) }
+    const clamped = Math.max(0, Math.min(100, percent))
+    const cells = clamped >= 100 ? width : Math.max(clamped > 0 ? 1 : 0, Math.floor((clamped / 100) * width))
+    return { filled: BAR_CELL_FULL.repeat(cells), empty: BAR_CELL_EMPTY.repeat(width - cells) }
+}
+
+function tuiRow(id: MeterId, meter: Meter, label: string, barWidth: number): TuiMeterRow {
+    const row = meterRow(id, meter, label)
+    const bar = tuiBar(meter.percent, barWidth)
+    return {
+        label,
+        filled: bar.filled,
+        empty: bar.empty,
+        value: row.value,
+        percent: row.percent,
+        level: row.level,
+    }
+}
+
+/** The widths every row shares, computed once from the widest value. */
+export interface TuiColumns {
+    readonly label: number
+    readonly bar: number
+    readonly value: number
+    readonly percent: number
+}
+
+export function tuiColumns(layout: Omit<TuiLayout, "stamp" | "hints">): TuiColumns {
+    const rows = [...layout.monthly, ...layout.weekly, ...(layout.cap === null ? [] : [layout.cap])]
+    return {
+        // Wide enough for "cap" and "out" alike, so bars share one start column.
+        label: Math.max(3, ...rows.map((row) => row.label.length)),
+        bar: Math.max(1, ...rows.map((row) => row.filled.length + row.empty.length)),
+        value: Math.max(0, ...rows.map((row) => row.value.length)),
+        percent: Math.max(0, ...rows.map((row) => row.percent.length)),
+    }
+}
+
+/** `Quota & Usage`, the dialog heading. */
+export const TUI_TITLE = "Quota & Usage"
+
+export function tuiLayout(snapshot: QuotaSnapshot, now: number, stale: boolean): TuiLayout {
+    const m = snapshot.meters
+    const barWidth = 12
+
+    const price =
+        snapshot.plan.priceCents === null
+            ? ""
+            : `${formatCents(snapshot.plan.priceCents)}/${snapshot.plan.interval ?? "period"}`
+
+    const cap = m.backstop.percent === null ? null : tuiRow("backstop", m.backstop, "cap", barWidth)
+
+    const age = now - snapshot.fetchedAt
+    const stamp = age < 5_000 ? "updated just now" : `updated ${formatRelative(snapshot.fetchedAt, now)} ago`
+
+    return {
+        title: TUI_TITLE,
+        plan: snapshot.plan.name,
+        price,
+        status: snapshot.subscribed && snapshot.status === "active" ? snapshot.status : null,
+        renews:
+            snapshot.periodEnd === null
+                ? "No billing period reported"
+                : `Renews ${formatTimestamp(snapshot.periodEnd)} · in ${formatRelative(now, snapshot.periodEnd)}`,
+        monthly: [
+            tuiRow("monthlyInput", m.monthlyInput, "in", barWidth),
+            tuiRow("monthlyOutput", m.monthlyOutput, "out", barWidth),
+        ],
+        weekly: [
+            tuiRow("weeklyInput", m.weeklyInput, "in", barWidth),
+            tuiRow("weeklyOutput", m.weeklyOutput, "out", barWidth),
+        ],
+        weeklyReset:
+            snapshot.weekResetsAt === null
+                ? null
+                : `Resets ${formatTimestamp(snapshot.weekResetsAt)} · in ${formatRelative(now, snapshot.weekResetsAt)}`,
+        cap,
+        searches: snapshot.searches === null ? null : `${snapshot.searches.used} / ${snapshot.searches.limit}`,
+        wallet:
+            snapshot.wallet === null
+                ? null
+                : `${formatCents(snapshot.wallet.balanceCents)}${snapshot.wallet.spendableCents === 0 ? " · plan only" : ""}`,
+        models: modelRows(snapshot.byModel, 3).map((row) => ({
+            name: row.name,
+            factor: row.factor,
+            share: row.share,
+        })),
+        cache: formatCacheSaved(snapshot),
+        stamp: stale ? `${stamp} · cached` : stamp,
+        hints: "/quota refresh · esc to close",
+        notices: [
+            ...(snapshot.underReview ? ["Plan is under review; coverage is paused."] : []),
+            ...(snapshot.cancelAtPeriodEnd ? ["Cancels at period end; coverage continues until then."] : []),
+            ...(snapshot.renewFromBalance ? ["Renews from wallet balance."] : []),
+            ...((snapshot.recentPaygCalls24h ?? 0) > 0
+                ? [`${snapshot.recentPaygCalls24h} call(s) billed to your wallet in the last 24h.`]
+                : []),
+        ],
+    }
+}
+
+/** One aligned meter row as plain text, for tests and for terminal fallbacks. */
+export function tuiRowText(row: TuiMeterRow, columns: TuiColumns): string {
+    return [
+        alignLeft(row.label, columns.label),
+        alignLeft(row.filled + row.empty, columns.bar),
+        alignRight(row.value, columns.value),
+        alignRight(row.percent, columns.percent),
+    ].join("  ")
+}

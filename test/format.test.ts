@@ -23,6 +23,10 @@ import {
     formatTimestamp,
     percentOf,
     reportText,
+    tuiBar,
+    tuiColumns,
+    tuiLayout,
+    tuiRowText,
     shortNumber,
     topModels,
 } from "../src/core/format.ts"
@@ -420,4 +424,76 @@ test("the panel stays neutral above 15% and turns red below it", () => {
 
 test("the 15% threshold is exclusive", () => {
     assert.equal(INSPECTOR_TONE_PERCENT, 15)
+})
+
+test("the terminal bar fills from allowance left", () => {
+    assert.deepEqual(tuiBar(0, 10), { filled: "", empty: "──────────" })
+    assert.deepEqual(tuiBar(100, 10), { filled: "━━━━━━━━━━", empty: "" })
+
+    const half = tuiBar(50, 10)
+    assert.equal(half.filled.length, 5)
+    assert.equal(half.filled.length + half.empty.length, 10)
+
+    // A nearly-full allowance must not render as a full bar.
+    const almost = tuiBar(99, 12)
+    assert.equal(almost.filled.length, 11)
+
+    // Any allowance left shows at least one filled cell.
+    assert.equal(tuiBar(1, 12).filled.length, 1)
+
+    const unknown = tuiBar(null, 8)
+    assert.equal(unknown.filled, "")
+    assert.equal(unknown.empty.length, 8)
+})
+
+test("the terminal dialog aligns every column across sections", () => {
+    const view = tuiLayout(snapshot(), NOW, false)
+    const columns = tuiColumns(view)
+    const rows = [...view.monthly, ...view.weekly, ...(view.cap === null ? [] : [view.cap])]
+
+    assert.deepEqual(columns, { label: 3, bar: 12, value: 14, percent: 3 })
+
+    for (const row of rows) {
+        const text = tuiRowText(row, columns)
+        // Bars start at one column, values end at one column.
+        assert.equal(text.indexOf(row.filled), columns.label + 2, `${row.label} bar start`)
+        assert.equal(text.length, columns.label + columns.bar + columns.value + columns.percent + 6)
+    }
+})
+
+test("the terminal dialog carries the plan, reset and footer copy", () => {
+    const view = tuiLayout(snapshot(), NOW, false)
+
+    assert.equal(view.title, "Quota & Usage")
+    assert.equal(view.plan, "Plus")
+    assert.equal(view.price, "$4.99/month")
+    assert.equal(view.status, "active")
+    assert.match(view.renews, /^Renews .* · in 19d 4h$/)
+    assert.match(view.weeklyReset ?? "", /^Resets .* · in 2d 0h$/)
+    assert.equal(view.searches, "0 / 500")
+    assert.equal(view.wallet, "$0.00 · plan only")
+    assert.equal(view.stamp, "updated just now")
+    assert.equal(view.hints, "/quota refresh · esc to close")
+    assert.equal(view.models[0]?.factor, "1×")
+})
+
+test("the terminal dialog says cached when the snapshot is stale", () => {
+    const view = tuiLayout(snapshot(), NOW + 30_000, true)
+    assert.equal(view.stamp, "updated 30s ago · cached")
+})
+
+test("the terminal dialog omits the cap when the plan has none", () => {
+    const raw = JSON.parse(
+        readFileSync(fileURLToPath(new URL("./fixtures/plus-active.json", import.meta.url)), "utf8"),
+    ) as Record<string, unknown>
+    ;(raw.quota as Record<string, unknown>).max_usage_micro_cents = 0
+    const result = parseSubscription(raw, { now: NOW })
+    assert.equal(result.ok, true)
+    if (!result.ok) return
+
+    const view = tuiLayout(result.value, NOW, false)
+    assert.equal(view.cap, null, "no backstop row without a cap")
+    // The remaining rows still align.
+    const columns = tuiColumns(view)
+    assert.equal(columns.label, 3)
 })

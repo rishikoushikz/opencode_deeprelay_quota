@@ -4,15 +4,15 @@ import { createMemo, For, Show } from "solid-js"
 import { SubscriptionCache } from "./core/client.ts"
 import { resolveConfig } from "./core/config.ts"
 import {
-    alignLeft,
-    alignRight,
     failureText,
     footerFailureSegments,
     footerSegments,
-    overview,
+    tuiColumns,
+    tuiLayout,
     staleMarker,
     type FooterSegment,
     type MeterRow,
+    type TuiMeterRow,
 } from "./core/format.ts"
 import type { QuotaFailure, QuotaSnapshot } from "./core/types.ts"
 
@@ -150,48 +150,105 @@ export default Plugin.define({
             )
         }
 
-        const COL_LABEL = 6
-        const COL_VALUE = 17
-        const COL_PERCENT = 9
+        // The dialog is a panel, not a floating block: a raised surface, a
+        // hairline border, and padding so nothing touches the edge.
+        const panel = () => context.theme.background.raised.base
+        const hairline = () => context.theme.border.base
+        const accent = () => context.theme.hue.accent[500]
+        const track = () => context.theme.hue.neutral[700]
 
-        const MeterLine = (props: { readonly row: MeterRow }) => (
-            <box flexDirection="row">
-                <text fg={context.theme.text.muted}>{alignLeft(props.row.label, COL_LABEL)}</text>
-                <text fg={segmentColor(context, props.row.level)}>{props.row.filled}</text>
-                <text fg={context.theme.text.faint}>{props.row.empty}</text>
-                <text fg={context.theme.text.base}>{alignRight(props.row.value, COL_VALUE)}</text>
-                <text fg={segmentColor(context, props.row.level)}>{alignRight(props.row.percent, COL_PERCENT)}</text>
+        const barColor = (level: MeterRow["level"]) => {
+            if (level === "critical") return context.theme.text.feedback.error.base
+            if (level === "warn") return context.theme.text.feedback.warning.base
+            return accent()
+        }
+
+        const Divider = () => <box height={1}><text fg={hairline()}>{"─".repeat(200)}</text></box>
+
+        const SectionHead = (props: { readonly title: string; readonly note?: string }) => (
+            <box flexDirection="row" justifyContent="space-between">
+                <text fg={context.theme.text.muted}>{props.title}</text>
+                <Show when={props.note !== undefined}>
+                    <text fg={context.theme.text.faint}>{props.note}</text>
+                </Show>
             </box>
         )
 
-        const Section = (props: { readonly title: string; readonly note?: string | undefined }) => (
-            <text fg={context.theme.text.faint}>
-                {props.note === undefined ? props.title : alignLeft(props.title, 34) + props.note}
-            </text>
-        )
-
-        /** Structured detail view. Fixed columns, so no figure wraps mid-number. */
         const QuotaDialog = () => {
             const snapshot = state.snapshot
             if (snapshot === null) {
-                return <text fg={context.theme.text.base}>No quota data yet.</text>
+                return (
+                    <box
+                        flexDirection="column"
+                        backgroundColor={panel()}
+                        border
+                        borderColor={hairline()}
+                        paddingX={2}
+                        paddingY={1}
+                    >
+                        <text fg={context.theme.text.base}>No quota data yet.</text>
+                        <text fg={context.theme.text.muted}>Run /quota refresh to fetch it.</text>
+                    </box>
+                )
             }
-            const view = overview(snapshot, Date.now(), state.stale)
+
+            const view = tuiLayout(snapshot, Date.now(), state.stale)
+            const columns = createMemo(() => tuiColumns(view))
+
+            const Meter = (props: { readonly row: TuiMeterRow }) => (
+                <box flexDirection="row" gap={1}>
+                    <box width={columns().label}>
+                        <text fg={context.theme.text.muted}>{props.row.label}</text>
+                    </box>
+                    <box width={columns().bar} flexDirection="row">
+                        <text fg={barColor(props.row.level)}>{props.row.filled}</text>
+                        <text fg={track()}>{props.row.empty}</text>
+                    </box>
+                    <box width={columns().value} flexDirection="row" justifyContent="flex-end">
+                        <text fg={context.theme.text.base}>{props.row.value}</text>
+                    </box>
+                    <box width={columns().percent} flexDirection="row" justifyContent="flex-end">
+                        <text fg={barColor(props.row.level)}>{props.row.percent}</text>
+                    </box>
+                </box>
+            )
+
             return (
-                <box flexDirection="column" gap={1}>
+                <box
+                    flexDirection="column"
+                    backgroundColor={panel()}
+                    border
+                    borderColor={hairline()}
+                    title={` ${view.title} `}
+                    titleAlignment="left"
+                    paddingX={2}
+                    paddingY={1}
+                    gap={1}
+                >
+                    {/* Plan summary */}
                     <box flexDirection="column">
-                        <text fg={context.theme.text.base}>{view.plan}</text>
+                        <box flexDirection="row" gap={1}>
+                            <text fg={context.theme.text.base}>{view.plan}</text>
+                            <Show when={view.price !== ""}>
+                                <text fg={context.theme.text.muted}>{view.price}</text>
+                            </Show>
+                            <Show when={view.status !== null}>
+                                <text fg={context.theme.text.feedback.success.base}>{`● ${view.status}`}</text>
+                            </Show>
+                        </box>
                         <text fg={context.theme.text.muted}>{view.renews}</text>
                     </box>
 
+                    <Divider />
+
                     <box flexDirection="column">
-                        <Section title="MONTHLY" note="left / limit" />
-                        <For each={view.monthly}>{(row) => <MeterLine row={row} />}</For>
+                        <SectionHead title="Monthly" note="left / limit" />
+                        <For each={view.monthly}>{(row) => <Meter row={row} />}</For>
                     </box>
 
                     <box flexDirection="column">
-                        <Section title="WEEKLY" />
-                        <For each={view.weekly}>{(row) => <MeterLine row={row} />}</For>
+                        <SectionHead title="Weekly" />
+                        <For each={view.weekly}>{(row) => <Meter row={row} />}</For>
                         <Show when={view.weeklyReset !== null}>
                             <text fg={context.theme.text.muted}>{`  ${view.weeklyReset}`}</text>
                         </Show>
@@ -199,36 +256,68 @@ export default Plugin.define({
 
                     <Show when={view.cap !== null}>
                         <box flexDirection="column">
-                            <Section title="USAGE BACKSTOP" note="left / limit" />
-                            <MeterLine row={view.cap!} />
+                            <SectionHead title="Usage backstop" note="left / limit" />
+                            <Meter row={view.cap!} />
                         </box>
                     </Show>
 
+                    <Divider />
+
                     <box flexDirection="column">
                         <Show when={view.searches !== null}>
-                            <text fg={context.theme.text.base}>{`SEARCH  ${view.searches}`}</text>
+                            <box flexDirection="row" justifyContent="space-between">
+                                <text fg={context.theme.text.muted}>Search</text>
+                                <text fg={context.theme.text.base}>{view.searches}</text>
+                            </box>
                         </Show>
                         <Show when={view.wallet !== null}>
-                            <text fg={context.theme.text.muted}>{`WALLET  ${view.wallet}`}</text>
+                            <box flexDirection="row" justifyContent="space-between">
+                                <text fg={context.theme.text.muted}>Wallet</text>
+                                <text fg={context.theme.text.base}>{view.wallet}</text>
+                            </box>
                         </Show>
                     </box>
 
                     <Show when={view.models.length > 0}>
+                        <Divider />
                         <box flexDirection="column">
-                            <Section title="TOP MODELS" note="weighted share" />
-                            <For each={view.models}>{(line) => <text fg={context.theme.text.muted}>{`  ${line}`}</text>}</For>
+                            <SectionHead title="Top models" note="weighted share" />
+                            <For each={view.models}>
+                                {(model) => (
+                                    <box flexDirection="row" gap={1}>
+                                        <box flexGrow={1}>
+                                            <text fg={context.theme.text.base}>{model.name}</text>
+                                        </box>
+                                        <box width={6} flexDirection="row" justifyContent="flex-end">
+                                            <text fg={context.theme.text.faint}>{model.factor}</text>
+                                        </box>
+                                        <box width={7} flexDirection="row" justifyContent="flex-end">
+                                            <text fg={context.theme.text.muted}>{model.share}</text>
+                                        </box>
+                                    </box>
+                                )}
+                            </For>
                         </box>
                     </Show>
 
                     <Show when={view.cache !== null}>
-                        <text fg={context.theme.text.muted}>{`CACHE  saved ${view.cache} vs uncached`}</text>
+                        <box flexDirection="row" gap={1}>
+                            <text fg={context.theme.text.muted}>Cache</text>
+                            <text fg={context.theme.text.feedback.success.base}>{`saved ${view.cache}`}</text>
+                            <text fg={context.theme.text.faint}>vs uncached</text>
+                        </box>
                     </Show>
 
                     <For each={view.notices}>
                         {(notice) => <text fg={context.theme.text.feedback.warning.base}>{notice}</text>}
                     </For>
 
-                    <text fg={context.theme.text.faint}>{`updated ${view.stamp} · /quota refresh · esc to close`}</text>
+                    <Divider />
+
+                    <box flexDirection="row" justifyContent="space-between">
+                        <text fg={context.theme.text.faint}>{view.stamp}</text>
+                        <text fg={context.theme.text.faint}>{view.hints}</text>
+                    </box>
                 </box>
             )
         }

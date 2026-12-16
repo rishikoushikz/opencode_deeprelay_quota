@@ -17,30 +17,49 @@ DT in 75% out 98% wk 77% 98% cap 99%
 ```
 
 ```text
-DeepRelay quota
-Plus · active
-Plan renews Jan 04, 2027, 03:45 PM (in 19d 4h)
-
-Monthly (weighted tokens)
-  input  1.8B left of 2.5B  75.6%
-  output 245.5M left of 250M  98.2%
-
-Weekly (weighted tokens)
-  input  485.3M left of 625M  77.6%
-  output 61.3M left of 62.5M  98.1%
-  resets Dec 18, 2026, 11:25 AM (in 2d 0h)
-
-Usage backstop
-  cap     $495.24 left of $500.00  99.0%
-
-Web searches 0/500 used this month
-Wallet $0.00 · plan only, no credit fallback
-Top models by weighted usage: deepseek-v4.1-flash 87.1% ×1 · glm-5.4 8.6% ×12 · glm-5.3-flash 4.3% ×1.75
-Cache 97% of input · saved $36.05 vs uncached (list $4.75)
-
-Auto-refresh every 60s · updated 11s ago
-Run /quota refresh to fetch now.
+┌─ Quota & Usage ─────────────────────────────────────────────────┐
+│                                                                 │
+│  Plus $4.99/month ● active                                      │
+│  Renews Jan 04, 2027, 03:45 PM · in 19d 1h                       │
+│                                                                 │
+│  ─────────────────────────────────────────────────────────────  │
+│                                                                 │
+│  Monthly                                           left / limit  │
+│  in  ━━━━━━━━────    1.7B / 2.5B 70%                            │
+│  out ━━━━━━━━━━━─  245.2M / 250M 98%                            │
+│                                                                 │
+│  Weekly                                                         │
+│  in  ━━━━━━──────  353.1M / 625M 56%                            │
+│  out ━━━━━━━━━━━─    61M / 62.5M 97%                            │
+│    Resets Dec 18, 2026, 11:25 AM · in 1d 21h                    │
+│                                                                 │
+│  Usage backstop                                    left / limit  │
+│  cap ━━━━━━━━━━━─ $494.57 / $500 98%                            │
+│                                                                 │
+│  ─────────────────────────────────────────────────────────────  │
+│                                                                 │
+│  Search                                                0 / 500  │
+│  Wallet                                    $0.00 · plan only   │
+│                                                                 │
+│  ─────────────────────────────────────────────────────────────  │
+│                                                                 │
+│  Top models                                   weighted share    │
+│  deepseek-v4.1-flash                                   1×  89.4% │
+│  glm-5.4                                              12×   7.0% │
+│  glm-5.3-flash                                      1.75×   3.5% │
+│                                                                 │
+│  Cache saved $43.71 vs uncached                                 │
+│                                                                 │
+│  ─────────────────────────────────────────────────────────────  │
+│                                                                 │
+│  updated 14s ago                   /quota refresh · esc to close │
+└─────────────────────────────────────────────────────────────────┘
 ```
+
+The dialog is a panel, not a floating block: the theme's raised surface, a hairline border, padding on every
+side, and thin `━`/`─` bars where the filled part is the allowance left. Every column is computed from the
+widest value, so labels, bars, amounts and percentages line up across all three sections. Color appears only on
+the bars and percentages of a meter under 15% remaining.
 
 ## Why weighted tokens matter
 

@@ -43,7 +43,7 @@
     "build:gui": "vite build"
   },
   "dependencies": {
-    "@opencode/plugin": "^2.1.2"
+    "@opencode/plugin": "2.5.1"
   },
   "peerDependencies": {
     "@opentui/core": ">=0.6.6",
