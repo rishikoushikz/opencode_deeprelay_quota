@@ -150,6 +150,10 @@ export default Plugin.define({
             )
         }
 
+        // Model table widths: a multiplier badge and a share percentage.
+        const MODEL_FACTOR = 6
+        const MODEL_SHARE = 7
+
         // The dialog is a panel, not a floating block: a raised surface, a
         // hairline border, and padding so nothing touches the edge.
         const panel = () => context.theme.background.raised.base
@@ -165,9 +169,17 @@ export default Plugin.define({
 
         const Divider = () => <box height={1}><text fg={hairline()}>{"─".repeat(200)}</text></box>
 
+        /**
+         * A heading with its note right-aligned where the values end, so the
+         * note labels the column it describes instead of floating at the modal
+         * edge. The free space sits between them, which is what a table head
+         * should look like.
+         */
         const SectionHead = (props: { readonly title: string; readonly note?: string }) => (
-            <box flexDirection="row" justifyContent="space-between">
-                <text fg={context.theme.text.muted}>{props.title}</text>
+            <box flexDirection="row" gap={1}>
+                <box flexGrow={1}>
+                    <text fg={context.theme.text.muted}>{props.title}</text>
+                </box>
                 <Show when={props.note !== undefined}>
                     <text fg={context.theme.text.faint}>{props.note}</text>
                 </Show>
@@ -281,17 +293,22 @@ export default Plugin.define({
                     <Show when={view.models.length > 0}>
                         <Divider />
                         <box flexDirection="column">
-                            <SectionHead title="Top models" note="weighted share" />
+                            <box flexDirection="row" gap={1}>
+                                <box flexGrow={1}>
+                                    <text fg={context.theme.text.muted}>Top models</text>
+                                </box>
+                                <text fg={context.theme.text.faint}>{"weighted share"}</text>
+                            </box>
                             <For each={view.models}>
                                 {(model) => (
                                     <box flexDirection="row" gap={1}>
                                         <box flexGrow={1}>
                                             <text fg={context.theme.text.base}>{model.name}</text>
                                         </box>
-                                        <box width={6} flexDirection="row" justifyContent="flex-end">
+                                        <box width={MODEL_FACTOR} flexDirection="row" justifyContent="flex-end">
                                             <text fg={context.theme.text.faint}>{model.factor}</text>
                                         </box>
-                                        <box width={7} flexDirection="row" justifyContent="flex-end">
+                                        <box width={MODEL_SHARE} flexDirection="row" justifyContent="flex-end">
                                             <text fg={context.theme.text.muted}>{model.share}</text>
                                         </box>
                                     </box>
