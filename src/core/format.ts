@@ -560,6 +560,15 @@ export interface InspectorView {
     readonly stamp: string
 }
 
+/** A meter under this percent is the one thing the panel colors. */
+export const INSPECTOR_TONE_PERCENT = 15
+
+function inspectorTone(percent: number | null): QuotaLevel {
+    if (percent === null) return "unknown"
+    if (percent < INSPECTOR_TONE_PERCENT) return "critical"
+    return "ok"
+}
+
 function inspectorStat(label: string, meter: Meter): InspectorStat {
     const percent = percentLeft(meter, 0)
     const left = formatMeterValue(meter, meter.remaining)
@@ -570,7 +579,8 @@ function inspectorStat(label: string, meter: Meter): InspectorStat {
         percent,
         percentText: percent === null ? "unlimited" : `${percent.toFixed(0)}%`,
         value: meter.limit === null ? `${left} left` : `${left} / ${limit}`,
-        level: meterLevel(meter),
+        // Neutral until 15%, then red: an alarm on a healthy meter is noise.
+        level: inspectorTone(percent),
     }
 }
 
@@ -603,7 +613,10 @@ export function inspector(snapshot: QuotaSnapshot, now: number, stale: boolean):
 
     const extras: InspectorExtra[] = []
     if (m.backstop.percent !== null) {
-        extras.push({ label: "Backstop cap", value: inspectorStat("cap", m.backstop).value })
+        // The percentage belongs beside the money: it is the same reading as the
+        // token meters, and the Context tab pairs a figure with its value too.
+        const cap = inspectorStat("cap", m.backstop)
+        extras.push({ label: "Backstop cap", value: `${cap.percentText} · ${cap.value}` })
     }
     if (snapshot.searches !== null) {
         extras.push({ label: "Search", value: `${snapshot.searches.used} / ${snapshot.searches.limit}` })
@@ -625,7 +638,7 @@ export function inspector(snapshot: QuotaSnapshot, now: number, stale: boolean):
         status: snapshot.status ?? "unknown",
         active: snapshot.subscribed && snapshot.status === "active",
         renews: formatTimestamp(snapshot.periodEnd),
-        renewsIn: snapshot.periodEnd === null ? "" : `· in ${formatRelative(now, snapshot.periodEnd)}`,
+        renewsIn: snapshot.periodEnd === null ? "" : `in ${formatRelative(now, snapshot.periodEnd)}`,
         monthly: [inspectorStat("Input", m.monthlyInput), inspectorStat("Output", m.monthlyOutput)],
         weekly: [inspectorStat("Input", m.weeklyInput), inspectorStat("Output", m.weeklyOutput)],
         weeklyReset:

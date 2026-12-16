@@ -118,7 +118,7 @@ percentage next to it. Clicking it opens or focuses the Quota tab. The ring, not
 share.
 
 **A Quota tab in the right-hand inspector**, next to Context. Same typography, spacing and two-column grid as Context,
-because it inherits the host's chrome rather than restating it:
+because it inherits the host's chrome and reads the app's own color tokens rather than defining a palette:
 
 ```text
 Plan                      Renews
@@ -175,16 +175,30 @@ future release renames it, the terminal part keeps working untouched.
 
 ### Matching the native panel
 
-The panel inherits `font`, `font-size`, `line-height` and `color` from the host and sets none of them, so it cannot
-drift from the Context tab when the app's chrome changes. Only three status colors are declared, each with the app's
-token first and a fallback second:
+The panel is monochrome, like the Context tab. Every color is one of the app's own tokens with a neutral fallback, so
+the panel follows light and dark themes without a separate stylesheet:
 
-```css
---drq-ok: var(--v2-text-feedback-success, #3f9d5a);
-```
+| Use | Token |
+|---|---|
+| values and figures | `--v2-text-text-base` |
+| labels | `--v2-text-text-weak` |
+| secondary text | `--v2-text-text-muted` |
+| hairlines, bar tracks | `--v2-border-border-muted` |
+| chip and row hover | `--v2-overlay-simple-overlay-hover` |
+| multipliers | `--v2-font-family-mono` |
 
-A wrong token name degrades to the fallback instead of breaking the panel. Bars are 3px and encode the share left, so
-99% never renders as a full bar.
+Type follows the app's own scale: 11px labels and 13px values, with `font-variant-numeric: tabular-nums` throughout so
+a column of percentages lines up.
+
+**Color is reserved for one case.** A meter under 15% remaining turns its figure and bar to `--v2-state-fg-warning`, and
+under the critical threshold to `--v2-state-fg-danger`. A healthy meter stays neutral: an alarm on a full tank is
+noise. The only always-on color is the 6px dot in the `active` chip.
+
+Bars are 4px, rounded, drawn on the hairline token with a neutral fill. They encode the share left, so 99% does not
+render as a full bar.
+
+Groups are separated by 1px hairlines with 12px of internal rhythm, matching the Context tab's density rather than
+spacing sections out.
 
 ### Building the desktop bundle
 

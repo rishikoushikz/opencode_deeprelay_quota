@@ -13,6 +13,7 @@ import {
     footerSegments,
     footerText,
     formatCents,
+    INSPECTOR_TONE_PERCENT,
     inspector,
     meterRow,
     overview,
@@ -300,7 +301,7 @@ test("inspector mirrors the Context tab's grid", () => {
     assert.equal(view.status, "active")
     assert.equal(view.active, true)
     assert.match(view.renews, /2027/)
-    assert.equal(view.renewsIn, "· in 19d 4h")
+    assert.equal(view.renewsIn, "in 19d 4h")
 
     assert.equal(view.monthly.length, 2)
     assert.equal(view.monthly[0]?.label, "Input")
@@ -326,7 +327,7 @@ test("inspector stats carry percent, value and level for the bar", () => {
 test("inspector shows the cap in money and drops whole-dollar cents", () => {
     const view = inspector(snapshot(), NOW, false)
     const cap = view.extras.find((extra) => extra.label === "Backstop cap")
-    assert.equal(cap?.value, "$495.35 / $500")
+    assert.equal(cap?.value, "99% · $495.35 / $500")
 })
 
 test("inspector extras are the four secondary readings", () => {
@@ -383,4 +384,30 @@ test("inspector reports an unlimited meter without a bar", () => {
     assert.equal(weeklyOut.percentText, "unlimited")
     assert.equal(weeklyOut.percent, null)
     assert.equal(weeklyOut.level, "unknown")
+})
+
+test("the panel stays neutral above 15% and turns red below it", () => {
+    const view = inspector(snapshot(), NOW, false)
+    // Everything on this account is healthy, so nothing is colored.
+    for (const stat of [...view.monthly, ...view.weekly]) {
+        assert.equal(stat.level, "ok", `${stat.label} should be neutral`)
+    }
+
+    // 10% left is under the panel's threshold.
+    const raw = JSON.parse(
+        readFileSync(fileURLToPath(new URL("./fixtures/plus-active.json", import.meta.url)), "utf8"),
+    ) as { usage: { weighted_input_tokens: number } }
+    raw.usage.weighted_input_tokens = 2_250_000_000 // 90% of 2.5B spent -> 10% left
+    const result = parseSubscription(raw, { now: NOW })
+    assert.equal(result.ok, true)
+    if (!result.ok) return
+
+    const low = inspector(result.value, NOW, false)
+    assert.equal(low.monthly[0]?.level, "critical")
+    assert.equal(low.monthly[0]?.percentText, "10%")
+    assert.equal(low.monthly[1]?.level, "ok", "a healthy meter beside it stays neutral")
+})
+
+test("the 15% threshold is exclusive", () => {
+    assert.equal(INSPECTOR_TONE_PERCENT, 15)
 })
