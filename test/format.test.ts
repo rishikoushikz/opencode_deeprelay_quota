@@ -324,10 +324,20 @@ test("inspector stats carry percent, value and level for the bar", () => {
     assert.equal(output.value, "245.7M / 250M")
 })
 
-test("inspector shows the cap in money and drops whole-dollar cents", () => {
+test("the cap reads like a meter: percent, then money without whole-dollar cents", () => {
     const view = inspector(snapshot(), NOW, false)
     const cap = view.extras.find((extra) => extra.label === "Backstop cap")
-    assert.equal(cap?.value, "99% · $495.35 / $500")
+
+    assert.equal(cap?.percentText, "99%", "the figure is separate so it can be bold")
+    assert.equal(cap?.value, "$495.35 / $500", "the money stays whole, with no mid-amount break")
+})
+
+test("only the cap carries a percent; the other extras are plain values", () => {
+    const view = inspector(snapshot(), NOW, false)
+    for (const extra of view.extras) {
+        if (extra.label === "Backstop cap") continue
+        assert.equal(extra.percentText, undefined, `${extra.label} should be a plain value`)
+    }
 })
 
 test("inspector extras are the four secondary readings", () => {

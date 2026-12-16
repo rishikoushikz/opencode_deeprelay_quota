@@ -194,7 +194,15 @@
     min-width: 0;
 }
 
+/* A value that must stay whole, e.g. "$494.73 / $500": it keeps its room and
+   the percent beside it shrinks instead. */
+.drq-stat-line > .drq-stat-value {
+    flex: 0 1 auto;
+    min-width: 0;
+}
+
 .drq-stat-percent {
+    flex: none;
     color: var(--drq-text);
     font-size: 13px;
     font-weight: 600;

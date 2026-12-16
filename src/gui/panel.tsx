@@ -118,7 +118,18 @@ export function QuotaPanel() {
                                         {(extra) => (
                                             <div class="drq-field">
                                                 <span class="drq-field-label">{extra.label}</span>
-                                                <span class="drq-field-value">{extra.value}</span>
+                                                <Show
+                                                    when={extra.percentText !== undefined}
+                                                    fallback={
+                                                        <span class="drq-field-value">{extra.value}</span>
+                                                    }
+                                                >
+                                                    {/* A meter's type, without the bar. */}
+                                                    <span class="drq-stat-line" style={{ "margin-top": "0" }}>
+                                                        <span class="drq-stat-percent">{extra.percentText}</span>
+                                                        <span class="drq-stat-value">{extra.value}</span>
+                                                    </span>
+                                                </Show>
                                             </div>
                                         )}
                                     </For>

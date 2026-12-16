@@ -537,6 +537,8 @@ export interface InspectorStat {
 export interface InspectorExtra {
     readonly label: string
     readonly value: string
+    /** A percentage reading, shown bold before the value, like a meter without a bar. */
+    readonly percentText?: string
 }
 
 export interface InspectorModelRow {
@@ -613,10 +615,10 @@ export function inspector(snapshot: QuotaSnapshot, now: number, stale: boolean):
 
     const extras: InspectorExtra[] = []
     if (m.backstop.percent !== null) {
-        // The percentage belongs beside the money: it is the same reading as the
-        // token meters, and the Context tab pairs a figure with its value too.
+        // Shaped like a meter, but with no bar: it is a ceiling on spend, not a
+        // share of an allowance, and the weekly line already reads this way.
         const cap = inspectorStat("cap", m.backstop)
-        extras.push({ label: "Backstop cap", value: `${cap.percentText} · ${cap.value}` })
+        extras.push({ label: "Backstop cap", value: cap.value, percentText: cap.percentText })
     }
     if (snapshot.searches !== null) {
         extras.push({ label: "Search", value: `${snapshot.searches.used} / ${snapshot.searches.limit}` })
