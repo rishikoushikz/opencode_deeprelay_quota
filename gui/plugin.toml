@@ -1,0 +1,11 @@
+#:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
+id = "deeprelay-quota"
+name = "DeepRelay Quota"
+version = "1.1.0"
+contract = "1.21"
+description = "DeepRelay subscription quota in the timeline header and the right-hand inspector."
+entry = "init.js"
+capabilities = ["server-write"]
+license = "MIT"
+homepage = "https://github.com/rishikoushikz/opencode_deeprelay_quota"
+authors = ["rishikoushikz"]

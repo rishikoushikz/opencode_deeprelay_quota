@@ -83,13 +83,31 @@ footer reflects the 52M.
 opencode plugin add opencode-deeprelay-quota
 ```
 
-That is the whole install. It works with **OpenCode 2.1 or newer** on the terminal and the desktop app, with nothing
+That is the whole install. It works with **OpenCode 2.6 or newer** on the terminal and the desktop app, with nothing
 to build, no Bun, no Python, and no runtime dependency beyond the SDK OpenCode already provides.
 
-The published package carries the prebuilt desktop bundle (`dist/gui-experimental.cjs`), so the desktop part works
-without a build step.
+The published package carries the desktop GUI as a **Psychoscript** plugin folder (`gui/plugin.toml` + plain CommonJS
+`.js` files), exported as `./gui-experimental`, so the desktop part works without a build step.
 
 Prefer not to use the plugin manager? See [Manual install](#manual-install).
+
+## Compatibility
+
+Plugin version **1.1.0** targets **OpenCode 2.6.x** (verified against OpenCode **2.6.3**). It needs Node 22.18+ only
+for development and tests; OpenCode runs the plugin with its own bundled runtime.
+
+| Part | Entry | Requires |
+|---|---|---|
+| Server | `src/index.ts` (`@opencode/plugin` V2 `Plugin.define`) | OpenCode 2.x server plugin API |
+| RPC | `src/rpc.ts` (`@opencode/plugin/rpc`) | OpenCode 2.x RPC |
+| Terminal (TUI) | `src/tui.tsx` (`@opencode/plugin/tui`) | OpenCode 2.x TUI plugin API, `@opentui/*` and `solid-js` |
+| Desktop GUI | `gui/plugin.toml` — Psychoscript, contract `1.21` | OpenCode Desktop 2.6.x with Psychoscript support |
+
+OpenCode 2.6 Desktop loads the GUI through the `./gui-experimental` export, which must resolve to a **Psychoscript**
+`plugin.toml` manifest. The legacy prebuilt CommonJS bundle (`dist/gui-experimental.cjs`) that older releases used is
+no longer supported and has been removed; a 2.6 host rejects it with *"legacy Electron .cjs GUI bundle is no longer
+supported; migrate to Psychoscript plugin.toml"*. The terminal and server parts keep working on their own if the
+desktop GUI cannot load.
 
 ### 1. Set the API key
 
@@ -133,8 +151,9 @@ systemctl --user show-environment | grep DEEPRELAY_API_KEY
 The desktop app reads plugins from `opencode.json(c)`, so this one entry is what makes the Quota tab appear in every
 window. One entry loads all three parts: server, terminal and desktop.
 
-Pin a version with `opencode plugin add opencode-deeprelay-quota@1.2.0`, or let it follow releases with
-`opencode-deeprelay-quota@^1.0.0`.
+Pin a version with `opencode plugin add opencode-deeprelay-quota@1.1.0`, or let it follow releases with
+`opencode-deeprelay-quota@^1.1.0`. Use 1.0.x only on OpenCode 2.1-2.5, which still expect the legacy GUI bundle;
+OpenCode 2.6+ needs 1.1.0 or newer.
 
 #### Manual install
 
@@ -143,7 +162,7 @@ Without the plugin manager, copy the files OpenCode needs:
 ```sh
 git clone https://github.com/rishikoushikz/opencode_deeprelay_quota
 mkdir -p ~/.config/opencode/plugins/deeprelay-quota
-cp -r opencode_deeprelay_quota/src opencode_deeprelay_quota/dist \
+cp -r opencode_deeprelay_quota/src opencode_deeprelay_quota/gui \
       opencode_deeprelay_quota/package.json opencode_deeprelay_quota/LICENSE \
       ~/.config/opencode/plugins/deeprelay-quota/
 ```
@@ -156,8 +175,14 @@ Then point the config at the folder:
 }
 ```
 
-Those 17 files are the whole plugin; tests and CI config are left behind because OpenCode does not read them. OpenCode
-resolves `@opencode/plugin` at runtime, so do not copy `node_modules` in — it is unused and only slows discovery.
+`src/`, `gui/` and `package.json` are the whole plugin; tests and CI config are left behind because OpenCode does not
+read them. OpenCode resolves `@opencode/plugin` at runtime, so do not copy `node_modules` in — it is unused and only
+slows discovery.
+
+For local development, OpenCode also discovers directory-based plugins in `.opencode/plugins/<name>/` (`index.ts` for
+the server part, `tui.tsx` for the terminal part) and lists them under the plural **`plugins`** key in
+`opencode.jsonc`. Create such a folder only while testing a local copy — loading both a directory entry and the package
+entry registers the same plugin id twice and the host rejects the duplicate.
 
 ### 3. Restart OpenCode
 
@@ -191,7 +216,7 @@ Then remove its line from `opencode.jsonc` and restart.
 opencode plugin update opencode-deeprelay-quota
 ```
 
-Then restart OpenCode. A release carries its own `dist/gui-experimental.cjs`, so there is nothing to build.
+Then restart OpenCode. A release carries its own `gui/plugin.toml` Psychoscript folder, so there is nothing to build.
 
 To check first:
 
@@ -208,7 +233,7 @@ git clone https://github.com/rishikoushikz/opencode_deeprelay_quota \
 git -C ~/.config/opencode/plugins/deeprelay-quota pull    # later
 ```
 
-Only rebuild (`npm ci && npm run build:gui`) if you edited anything under `src/gui/` yourself.
+The desktop GUI is plain CommonJS under `gui/`, so there is no bundle to rebuild after editing it.
 
 ### Troubleshooting
 
@@ -217,7 +242,7 @@ Only rebuild (`npm ci && npm run build:gui`) if you edited anything under `src/g
 | Footer shows `DT key missing` | `DEEPRELAY_API_KEY` is not in OpenCode's environment. See step 1 — the desktop app needs the systemd/launchd route, not a shell export. |
 | Footer shows `DT auth failed` | Key is invalid or revoked. Mint a new one, or run `deeprelay login`. |
 | Desktop shows no ring and no Quota tab | Plugin not listed in `opencode.jsonc`, or the app was not restarted. Check step 4. |
-| Desktop shows no tab but terminal works | The desktop app loads GUI code from `dist/gui-experimental.cjs`. Confirm that file exists in your install: without it the server and terminal parts still load, and only the desktop part is skipped. `git status` in the plugin directory should not show `dist/` as deleted. |
+| Desktop shows no tab but terminal works | The desktop app loads the Psychoscript manifest from `./gui-experimental` → `gui/plugin.toml`. Confirm the manifest and its `entry` `.js` file exist, then query `opencode api GET '/api/plugin/gui?id=deeprelay-quota'` (or `opencode api plugin.gui --param id=deeprelay-quota`) — it should report a local `directory` and `manifest` path. |
 | Tab opens but stays empty | The server part could not reach DeepRelay. `/quota refresh` retries; the panel keeps the last good snapshot and marks it cached. |
 | `403` in `/quota` | The key lacks the `billing:read` scope. Use a `standard` or `full_access` key. |
 | Everything looks 2px tight / styling stale | Desktop cached an old bundle. Quit the app fully — closing the window is not enough on macOS. |
@@ -288,49 +313,76 @@ The server part registers one RPC method and owns a single cache, so every windo
 DeepRelay sees one request per minute, not one per window. The terminal path stays in-process; a local terminal
 attached to a remote server must not need that server's credentials.
 
-`gui-experimental` is the export name the desktop app requires, and its API is marked experimental by OpenCode. If a
-future release renames it, the terminal part keeps working untouched.
+`gui-experimental` is the export name the desktop app requires, and its API is marked experimental by OpenCode. The
+export points at a **Psychoscript** manifest (`gui/plugin.toml`); OpenCode serves its descriptor from
+`GET /api/plugin/gui` as a local `directory` + `manifest` path, and the window loads the plain CommonJS modules beside
+it. If a future release renames the export, the terminal part keeps working untouched.
 
 ### Matching the native panel
 
-The panel is monochrome, like the Context tab. Every color is one of the app's own tokens with a neutral fallback, so
-the panel follows light and dark themes without a separate stylesheet:
+Every color is a semantic theme token, so the panel follows light and dark themes without a stylesheet:
 
 | Use | Token |
 |---|---|
-| values and figures | `--v2-text-text-base` |
-| labels | `--v2-text-text-weak` |
-| secondary text | `--v2-text-text-muted` |
-| hairlines, bar tracks | `--v2-border-border-muted` |
-| chip and row hover | `--v2-overlay-simple-overlay-hover` |
-| multipliers | `--v2-font-family-mono` |
+| values and figures | `text-base` |
+| labels | `text-weak` |
+| secondary text | `text-muted` |
+| hairlines, bar tracks | `border-base` |
+| chip and row hover | `surface-hover` / `surface-1` |
+| multipliers | `mono` |
 
-Type follows the app's own scale: 11px labels and 13px values, with `font-variant-numeric: tabular-nums` throughout so
-a column of percentages lines up.
+Type follows the app's own scale: 11px labels and 13px values, with tabular figures throughout so a column of
+percentages lines up.
 
-**Color is reserved for one case.** A meter under 15% remaining turns its figure and bar to `--v2-state-fg-warning`, and
-under the critical threshold to `--v2-state-fg-danger`. A healthy meter stays neutral: an alarm on a full tank is
-noise. The only always-on color is the 6px dot in the `active` chip.
+**Color has a reason, like the app's Context breakdown.** Every row carries a dot and a bar in a categorical identity
+token so it can be recognized at a glance:
 
-Bars are 4px, rounded, drawn on the hairline token with a neutral fill. They encode the share left, so 99% does not
-render as a full bar.
+| Row | Identity token |
+|---|---|
+| Monthly input / output | `avatar-blue` / `avatar-purple` |
+| Weekly input / output | `avatar-cyan` / `avatar-pink` |
+| Backstop cap | `avatar-orange` |
+| Search / Wallet / Cache saved | `avatar-green` / `avatar-yellow` / `avatar-cyan` |
+| Top models | hashed over the 8 `avatar-*` tokens, stable per model name |
+
+Risk overrides identity: below 30% remaining a meter's dot, bar fill and percentage turn `status-warning`, and below
+15% `status-danger`. A healthy meter keeps its identity color rather than green, so green is reserved for the header
+ring and the `active` status dot where "healthy" is the whole message. Text stays neutral; color is carried by the
+dot, bar and percentage figure.
+
+Color intensity follows remaining usage: a full meter is fully saturated and a nearly spent one fades toward the track
+(`opacity = 0.35 + 0.65 × remaining%`), so the bar reads as "almost gone" even in grayscale or without color vision.
+The Plan and Renews values wrap instead of truncating, so the date is never cut off in a narrow pane.
+
+Bars are 4px, rounded, drawn on the hairline token. They encode the share left, so 99% does not render as a full bar.
 
 Groups are separated by 1px hairlines with 12px of internal rhythm, matching the Context tab's density rather than
 spacing sections out.
 
-### Building the desktop bundle
+### Psychoscript GUI layout
 
-The desktop app loads a prebuilt CommonJS file, `dist/gui-experimental.cjs`. That file is committed, so neither
-installing nor updating requires a build. Only rebuild after editing anything under `src/gui/`:
-
-```sh
-npm ci
-npm run build:gui     # writes dist/gui-experimental.cjs
+```text
+gui/
+  plugin.toml      manifest: id, name, version, contract, entry = "init.js",
+                   capabilities = ["server-write"] (for Server.RpcAsync)
+  package.json     {"type":"commonjs"} — keeps the .js files CommonJS
+  tsconfig.json    extends @opencode/plugin/gui-experimental/tsconfig.json (checkJs)
+  locales/en.json  interface strings
+  init.js          plugin.defineWindow(ctx): slot, panel, menu item, command
+  state.js         shared poller over Server.RpcAsync, Store.Memory + redraw signal
+  view.js          ui.* tree builders for the header trigger and inspector tab
+  format.js        desktop formatting, mirroring src/core/format.ts
 ```
 
-The build fails on an import the app does not provide, which is a useful guard: only `solid-js`, `effect`,
-`@opencode/client`, `@opencode/plugin/{gui,rpc}`, `@opencode/schema/rpc` and Node/Electron built-ins are available to
-the window.
+There is no bundler and no build step. `init.js` is a plain CommonJS module exporting the result of
+`plugin.defineWindow(...)`. All declaring types come from `@opencode/plugin/gui-experimental/*`; `npm run typecheck`
+checks the folder against them. The manifest declares `contract = "1.21"` and is validated against
+`@opencode/plugin/gui-experimental/plugin.schema.json` supplied by the `@opencode/plugin@2.6.3` dependency.
+
+Psychoscript plugins are default-deny: the manifest declares `capabilities = ["server-write"]` because the window
+calls `Server.RpcAsync` (a `POST /api/rpc/...` to the local OpenCode server). Without it the panel shows
+`Server.RpcAsync: plugin "deeprelay-quota" does not declare required capability "server-write" in plugin.toml`.
+`network` is not needed — all DeepRelay traffic stays in the server part.
 
 ## Commands
 
@@ -423,17 +475,25 @@ src/core/         pure TypeScript, no OpenCode imports, fully unit-tested
   compute.ts      weighted remaining, percents, levels, backstop
   format.ts       footer segments, detail report, error text
   client.ts       fetch, error classification, TTL cache, single-flight, backoff
-src/index.ts      server part: loads the TUI part from one config entry
+src/index.ts      server part: Plugin.define({ id, setup }) from @opencode/plugin
+src/rpc.ts        RPC contract shared by the server and the desktop window
 src/tui.tsx       footer slots, /quota keymap command, 60s timer
+gui/              Psychoscript desktop half (plain CommonJS, no build)
 ```
 
 Verified plugin APIs, not guessed ones:
 
-- `context.ui.slot({ append: "home.footer.status" | "prompt.footer.status", render })` — official footer slots
-- `context.keymap.layer(() => ({ slash: { name: "quota" }, run }))` — official slash completion
-- `context.storage.memory(key, { initial })` — reactive store, read inside `createMemo` so the footer updates
-- `context.ui.dialog.alert` / `context.ui.toast` — detail view and errors
-- `context.theme.text.feedback.{success,warning,error}.base` — theme-aware colors
+- `Plugin.define({ id, async setup(ctx) })` from `@opencode/plugin` — OpenCode V2 server plugins
+- `Plugin.define(...)` from `@opencode/plugin/tui` — OpenCode V2 terminal UI plugins
+- `ctx.rpc.register(definition, handlers)` — server RPC surface
+- `plugin.defineWindow(ctx)` from `@opencode/plugin` in Psychoscript — desktop window half
+- `ctx.AddSlot` / `ctx.AddPanel` / `ctx.AddMenuItem` / `ctx.AddCommand` — desktop contributions
+- `ctx.GetService("Server").RpcAsync(id, method, input)` — desktop RPC calls to the server part
+- `context.ui.slot({ append: "home.footer.status" | "prompt.footer.status", render })` — TUI footer slots
+- `context.keymap.layer(() => ({ slash: { name: "quota" }, run }))` — TUI slash completion
+- `context.storage.memory(key, { initial })` — reactive TUI store, read inside `createMemo`
+- `context.ui.dialog.alert` / `context.ui.toast` — TUI detail view and errors
+- `context.theme.text.feedback.{success,warning,error}.base` — theme-aware TUI colors
 
 ## Publishing (maintainers)
 
@@ -443,29 +503,68 @@ release:
 ```sh
 npm version patch    # or minor / major; published versions cannot be reused
 npm run check        # typecheck both projects and run the tests
-npm run build:gui    # refresh dist/gui-experimental.cjs, which npm carries
 npm publish --access public
 git push --follow-tags
 ```
 
-`package.json` lists `dist` in `files`, so the prebuilt desktop bundle ships with the package and users never need a
-build step. `prepublishOnly` re-runs the build and the checks.
-
-Releasing without rebuilding `dist` publishes a desktop bundle that does not match `src/`. If a release changes
-anything under `src/gui/`, run `npm run build:gui` and commit the result before tagging.
+`package.json` lists `gui` in `files`, so the Psychoscript desktop folder ships with the package and users never need a
+build step. `prepublishOnly` re-runs the checks. Keep the `version` in `gui/plugin.toml` in sync with `package.json` —
+`test/gui-manifest.test.ts` checks it.
 
 ## Development
 
 ```sh
 npm install
-npm run typecheck   # two projects: TUI (OpenTUI JSX) and GUI (DOM JSX)
+npm run typecheck   # two projects: server/TUI (TS + OpenTUI JSX) and gui/ (Psychoscript checkJs)
 npm test            # node --test, no test dependency
 npm run check       # both
 ```
 
 Tests run against a captured real API response (`test/fixtures/plus-active.json`) and cover the weighted-vs-raw
 invariant, threshold boundaries, unsubscribed and meter-unavailable states, malformed bodies, every error class, TTL
-caching, single-flight dedupe, and backoff.
+caching, single-flight dedupe, and backoff. `test/gui-format.test.ts` guards that `gui/format.js` matches
+`src/core/format.ts`, and `test/gui-manifest.test.ts` guards the manifest, export and zero-build layout.
+
+### Testing the updated plugin locally
+
+Test the working tree directly — no publish or tarball install needed. In `~/.config/opencode/opencode.jsonc`, replace
+the registry entry with the checkout path (keep only one entry for this plugin, or the host rejects the duplicate id):
+
+```jsonc
+{
+  "plugins": ["/home/meglan/opencode_deeprelay_quota"]
+}
+```
+
+Then reload and inspect the resolved descriptor:
+
+```sh
+opencode reload
+opencode plugin list                 # deeprelay-quota  local  /home/meglan/opencode_deeprelay_quota
+opencode api GET /api/plugin          # features: server, tui, rpc, gui; status: active
+opencode api GET '/api/plugin/gui?id=deeprelay-quota'
+# or: opencode api plugin.gui --param id=deeprelay-quota
+```
+
+`GET /api/plugin/gui` must return a local `directory` (`.../gui`) and `manifest` (`.../gui/plugin.toml`) with a
+`revision` and `options`; it must not report a legacy `.cjs` target. Check the host version first with
+`opencode --version` - this manifest targets contract `1.21` (OpenCode 2.6.x). Note that in this CLI `--param` only works with an
+OpenAPI operation id (`plugin.gui`); on a raw `METHOD path` request put the query string in the path instead.
+
+`opencode plugin add` accepts npm registry or Git package specifiers only — it rejects local `file:` tarballs. Once
+1.1.0 is published, install or update it with:
+
+```sh
+opencode plugin add opencode-deeprelay-quota@1.1.0
+opencode plugin update opencode-deeprelay-quota
+```
+
+`opencode reload` alone does not switch a registry package to a local path: edit the config, and if the plugin list
+still shows the old source run `opencode service restart`. For the desktop window, quit and reopen the app fully after
+changing the plugin, then open **Settings → Extensions → Plugins**.
+
+Hot reload: this CLI has no `--plugin-hot` flag — the equivalent is `opencode reload` after a config change, or the
+desktop's hot reload for a plugin loaded from `.opencode/plugins/`.
 
 ## License
 

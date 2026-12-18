@@ -1,9 +1,9 @@
 {
     "extends": "./tsconfig.base.json",
     "compilerOptions": {
-        "types": ["node", "vite/client"],
+        "types": ["node"],
         "jsx": "preserve",
         "jsxImportSource": "@opentui/solid"
     },
-    "include": ["src/index.ts", "src/tui.tsx", "src/core", "test"]
+    "include": ["src/index.ts", "src/tui.tsx", "src/core", "src/rpc.ts", "test"]
 }

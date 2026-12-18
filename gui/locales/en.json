@@ -1,0 +1,17 @@
+{
+  "panel.title": "Quota",
+  "command.open": "Show DeepRelay quota",
+  "menu.open": "DeepRelay quota",
+  "panel.unavailable": "Quota unavailable",
+  "panel.loading": "Reading your DeepRelay plan…",
+  "panel.plan": "Plan",
+  "panel.renews": "Renews",
+  "panel.monthly": "Monthly",
+  "panel.weekly": "Weekly",
+  "panel.topModels": "Top models",
+  "panel.refresh": "Refresh",
+  "panel.updated": "Updated {{stamp}}",
+  "header.label": "DeepRelay quota",
+  "header.labelPercent": "DeepRelay quota, {{percent}}% left",
+  "header.labelFailure": "DeepRelay quota: {{message}}"
+}

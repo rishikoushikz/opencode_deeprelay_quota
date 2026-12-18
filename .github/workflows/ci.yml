@@ -1,14 +1,11 @@
 name: CI
-
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
   check:
     name: Node ${{ matrix.node }}
@@ -19,23 +16,16 @@ jobs:
         node: ["22", "24"]
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
           cache: npm
-
       - run: npm ci
-
       - name: Typecheck
-        # Two projects: the TUI compiles OpenTUI JSX, the GUI compiles DOM JSX.
+        # Two projects: the TUI compiles OpenTUI JSX, the Psychoscript GUI checks
+        # plain CommonJS against `@opencode/plugin/gui-experimental`.
         run: npm run typecheck
-
       - name: Test
         run: npm test
-
-      - name: Build desktop GUI bundle
-        run: npm run build:gui
-
       - name: Package contents
         run: npm pack --dry-run

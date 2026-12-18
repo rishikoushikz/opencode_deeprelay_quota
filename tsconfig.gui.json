@@ -1,9 +1,0 @@
-{
-    "extends": "./tsconfig.base.json",
-    "compilerOptions": {
-        "types": ["node", "vite/client"],
-        "jsx": "preserve",
-        "jsxImportSource": "solid-js"
-    },
-    "include": ["src/gui.tsx", "src/gui", "src/rpc.ts"]
-}
